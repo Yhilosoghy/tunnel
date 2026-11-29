@@ -473,6 +473,7 @@ kbd{font:500 11px var(--mono);border:1px solid var(--line-strong);border-radius:
         <button class="primary" id="pillStart" title="Start / pause (T)">Start</button>
       </div>
       <button id="micBtn" class="micbtn" title="Mic on / off for the whole room (M)"><svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Mic off</span></button>
+      <button id="camFlipBtn" class="micbtn" hidden title="Switch camera" aria-label="Switch camera"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2"/></svg><span>Flip</span></button>
       <div class="seg" role="group" aria-label="View"><button class="on" data-view="grid">Grid</button><button data-view="pin">Pin</button></div>
       <div class="count" title="People in the room"><span class="dot" id="presDot"></span><span id="countNum" class="num">1</span></div>
     </div>
@@ -590,7 +591,7 @@ async function join(){
   setInterval(tick1s, 1000);
   setInterval(connectLoop, 6000);
   requestAnimationFrame(meterLoop);
-  keepAwake();
+  keepAwake(); showCamSwitch(); applySelfMirror();
 }
 
 /* ================= Peer / connections ================= */
@@ -735,6 +736,7 @@ function renderMic(){
   updateSelfTile();
 }
 $('#micBtn').addEventListener('click', () => setMic(!micOn));
+$('#camFlipBtn').addEventListener('click', () => cycleCamera());
 
 /* ================= Phones & tablets ================= */
 const isTouch = matchMedia('(hover:none)').matches;
@@ -797,11 +799,12 @@ function buildSelfTile(){
     '<div class="ov bl"><span class="chip" data-k="timer" hidden></span><span class="chip hot" data-k="talkinfo" hidden></span></div>'+
     '<div class="ov br"><span class="chip" data-k="reacts" title="Encouragement received today">🙌 <span class="num">0</span></span></div>'+
     '<div class="msg" data-k="msg"></div>'+
-    '<div class="hoverbar"><button data-a="mic">Mic</button><button data-a="cam">Camera off</button><button data-a="mirror">Mirror</button><button data-a="pin">Pin</button><button data-a="status">Edit status</button></div>';
+    '<div class="hoverbar"><button data-a="mic">Mic</button><button data-a="cam">Camera off</button><button data-a="flipcam" hidden>Switch camera</button><button data-a="mirror">Mirror</button><button data-a="pin">Pin</button><button data-a="status">Edit status</button></div>';
   const v = t.querySelector('video'); v.srcObject = localStream; v.classList.toggle('mirror', settings.mirror);
   t.querySelector('[data-a=mic]').addEventListener('click', () => setMic(!micOn));
   t.querySelector('[data-a=cam]').addEventListener('click', toggleCamera);
-  t.querySelector('[data-a=mirror]').addEventListener('click', () => { settings.mirror = !settings.mirror; store.set('mirror', settings.mirror ? '1':'0'); v.classList.toggle('mirror', settings.mirror); });
+  t.querySelector('[data-a=flipcam]').addEventListener('click', ev => { ev.stopPropagation(); cycleCamera(); });
+  t.querySelector('[data-a=mirror]').addEventListener('click', () => { settings.mirror = !settings.mirror; store.set('mirror', settings.mirror ? '1':'0'); applySelfMirror(); });
   t.querySelector('[data-a=pin]').addEventListener('click', () => setPin('__me'));
   t.querySelector('[data-a=status]').addEventListener('click', () => $('#statusIn').focus());
   t.addEventListener('dblclick', ev => { if(ev.target.closest('.hoverbar')) return; pat(myId, me); });
@@ -1744,7 +1747,7 @@ async function panelSettings(body){
   $('#camSel').addEventListener('change', e => switchDevice('video', e.target.value));
   $('#micSel').addEventListener('change', e => switchDevice('audio', e.target.value));
   $('#sCam').addEventListener('click', () => { toggleCamera(); renderPanel(); });
-  $('#sMirror').addEventListener('click', () => { settings.mirror = !settings.mirror; store.set('mirror', settings.mirror ? '1':'0'); selfTile.querySelector('video').classList.toggle('mirror', settings.mirror); renderPanel(); });
+  $('#sMirror').addEventListener('click', () => { settings.mirror = !settings.mirror; store.set('mirror', settings.mirror ? '1':'0'); applySelfMirror(); renderPanel(); });
   const saveNick = () => { const v = $('#nickIn').value.trim().slice(0,30); joinName = v; me = v || ('Guest ' + mySlot); refreshSelfName(); broadcast(infoMsg()); renderChatLog(); toast('Name saved'); renderPanel(); };
   $('#nickSave').addEventListener('click', saveNick); $('#nickIn').addEventListener('keydown', e => { if(e.key === 'Enter') saveNick(); });
   $('#sMic').addEventListener('change', e => { setMic(e.target.checked); renderPanel(); });
@@ -1766,12 +1769,16 @@ async function fillDevices(){
   const fill = (sel, kind, id) => { if(!sel) return; sel.innerHTML = list.filter(d => d.kind === kind).map((d,n) => '<option value="'+esc(d.deviceId)+'"'+(d.deviceId === id ? ' selected' : '')+'>'+esc(d.label || (kind === 'videoinput' ? 'Camera ' : 'Microphone ')+(n+1))+'</option>').join(''); };
   fill($('#camSel'), 'videoinput', cur.v); fill($('#micSel'), 'audioinput', cur.a);
 }
-async function switchDevice(kind, id){
+async function switchDevice(kind, id, label){
+  const old = (kind === 'video' ? localStream.getVideoTracks() : localStream.getAudioTracks())[0];
+  const wasOn = old ? old.enabled : true;
+  // iPhone can only run one camera at a time, so release the current one first.
+  const releaseFirst = kind === 'video' && isTouch;
+  if(releaseFirst && old) old.stop();
   try{
     const s = await navigator.mediaDevices.getUserMedia(kind === 'video' ? {video: vConstraint(id)} : {audio: aConstraint(id)});
     const nt = (kind === 'video' ? s.getVideoTracks() : s.getAudioTracks())[0];
-    const old = (kind === 'video' ? localStream.getVideoTracks() : localStream.getAudioTracks())[0];
-    if(kind === 'video') nt.enabled = old.enabled;
+    if(kind === 'video') nt.enabled = wasOn;
     localStream.removeTrack(old); localStream.addTrack(nt);
     for(const m of members.values()){
       if(!m.call || !m.call.peerConnection) continue;
@@ -1779,11 +1786,37 @@ async function switchDevice(kind, id){
       if(kind === 'video'){ if(sender) await sender.replaceTrack(nt); }
       else { const c = nt.clone(); c.enabled = micOn; if(sender) await sender.replaceTrack(c); try{ m.audio && m.audio.stop(); }catch(_){} m.audio = c; }
     }
-    old.stop();
+    if(!releaseFirst) old.stop();
     if(kind === 'audio') micAn = makeAnalyser(new MediaStream([nt]));
     selfTile.querySelector('video').srcObject = localStream;
-    store.set(kind === 'video' ? 'camId' : 'micId', id); toast((kind === 'video' ? 'Camera' : 'Microphone') + ' switched');
-  }catch(e){ toast('Could not switch to that device.'); fillDevices(); }
+    if(kind === 'video') applySelfMirror();
+    store.set(kind === 'video' ? 'camId' : 'micId', id);
+    toast(label ? 'Camera: ' + label : (kind === 'video' ? 'Camera' : 'Microphone') + ' switched');
+    if(currentPanel === 'settings') renderPanel();
+  }catch(e){
+    toast('Could not switch to that camera.');
+    if(releaseFirst){ setTimeout(recoverCamera, 100); } // get a camera back if the switch failed
+    fillDevices();
+  }
+}
+// Don't mirror the back camera (text and scenes should read the right way round for you).
+function applySelfMirror(){
+  if(!selfTile) return; const t = localStream && localStream.getVideoTracks()[0];
+  const back = t && t.getSettings && t.getSettings().facingMode === 'environment';
+  selfTile.querySelector('video').classList.toggle('mirror', settings.mirror && !back);
+}
+// One tap cycles through the device's cameras (iPhone: front, back, wide, ultra wide…).
+async function cycleCamera(){
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  if(cams.length < 2){ toast('Only one camera found on this device.'); return; }
+  const cur = localStream.getVideoTracks()[0], curId = cur && cur.getSettings ? cur.getSettings().deviceId : '';
+  const i = cams.findIndex(c => c.deviceId === curId), next = cams[(i + 1) % cams.length];
+  await switchDevice('video', next.deviceId, next.label || ('camera ' + ((i + 1) % cams.length + 1)));
+}
+async function showCamSwitch(){
+  try{ const n = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length;
+    const b = selfTile && selfTile.querySelector('[data-a=flipcam]'); if(b) b.hidden = n < 2;
+    const tb = $('#camFlipBtn'); if(tb) tb.hidden = n < 2 || !isTouch; }catch(_){}
 }
 
 /* ================= Meters, speaking, connection quality ================= */
