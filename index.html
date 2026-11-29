@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Tunnel — a private focus room for friends: video, group chat and a shared focus timer.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tunnel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23007aff'/%3E%3Crect x='14' y='16' width='36' height='26' rx='6' fill='none' stroke='white' stroke-width='5'/%3E%3Cpath d='M24 50h16' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%23007aff'/%3E%3Crect x='42' y='46' width='96' height='70' rx='16' fill='none' stroke='white' stroke-width='12'/%3E%3Cpath d='M66 140h48' stroke='white' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Tunnel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+/* Layout: macOS-style app — translucent sidebar on the left, frosted toolbar on top, FaceTime-style video tiles, inspector panel on the right.
+   Look: Apple system fonts and system colors, vibrancy, hairline separators, follows the Mac's Light/Dark appearance. */
+:root{
+  --bg:#f5f5f7; --sidebar:rgba(236,236,240,.78); --toolbar:rgba(245,245,247,.72); --panel:#ffffff; --raised:rgba(118,118,128,.12); --field:#ffffff;
+  --ink:#1d1d1f; --muted:#6e6e73; --line:rgba(60,60,67,.16); --line-strong:rgba(60,60,67,.29);
+  --accent:#007aff; --accent-press:#0062cc; --accent-soft:rgba(0,122,255,.12); --accent-ink:#ffffff;
+  --green:#34c759; --red:#ff3b30; --orange:#ff9500; --yellow:#ffcc00; --purple:#af52de; --teal:#30b0c7; --indigo:#5856d6; --pinkc:#ff2d55;
+  --pink:var(--accent); --lilac:#d1d1d6;
+  --live:var(--red); --good:var(--green); --tile:#1c1c1e;
+  --hud:rgba(30,30,32,.62); --hud-ink:#ffffff;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08); --shadow-lg:0 2px 6px rgba(0,0,0,.08),0 24px 60px rgba(0,0,0,.16);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Inter",system-ui,sans-serif;
+  --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue","Inter",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#141416; --sidebar:rgba(36,36,40,.72); --toolbar:rgba(20,20,22,.72); --panel:#1c1c1e; --raised:rgba(118,118,128,.24); --field:#1c1c1e;
+  --ink:#f5f5f7; --muted:#98989d; --line:rgba(84,84,88,.45); --line-strong:rgba(84,84,88,.7);
+  --accent:#0a84ff; --accent-press:#409cff; --accent-soft:rgba(10,132,255,.2);
+  --green:#30d158; --red:#ff453a; --orange:#ff9f0a; --yellow:#ffd60a; --purple:#bf5af2; --teal:#40c8e0; --indigo:#5e5ce6; --pinkc:#ff375f;
+  --lilac:#3a3a3c; --tile:#000000; --hud:rgba(40,40,44,.6);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); --shadow-lg:0 2px 6px rgba(0,0,0,.5),0 24px 60px rgba(0,0,0,.55);
+  color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#141416; --sidebar:rgba(36,36,40,.72); --toolbar:rgba(20,20,22,.72); --panel:#1c1c1e; --raised:rgba(118,118,128,.24); --field:#1c1c1e;
+  --ink:#f5f5f7; --muted:#98989d; --line:rgba(84,84,88,.45); --line-strong:rgba(84,84,88,.7);
+  --accent:#0a84ff; --accent-press:#409cff; --accent-soft:rgba(10,132,255,.2);
+  --green:#30d158; --red:#ff453a; --orange:#ff9f0a; --yellow:#ffd60a; --purple:#bf5af2; --teal:#40c8e0; --indigo:#5e5ce6; --pinkc:#ff375f;
+  --lilac:#3a3a3c; --tile:#000000; --hud:rgba(40,40,44,.6);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); --shadow-lg:0 2px 6px rgba(0,0,0,.5),0 24px 60px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.42 var(--font);letter-spacing:-.006em;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+input,select,textarea{background:var(--field);color:var(--ink);border:1px solid var(--line-strong);border-radius:8px;padding:7px 10px;min-width:0;width:100%;outline:none;transition:box-shadow .15s,border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3.5px var(--accent-soft)}
+input::placeholder,textarea::placeholder{color:var(--muted)}
+textarea{resize:vertical}
+:focus-visible{outline:none;box-shadow:0 0 0 3.5px var(--accent-soft),0 0 0 1px var(--accent)}
+button{cursor:pointer;border:0;background:var(--raised);color:var(--ink);border-radius:8px;padding:6px 13px;font-weight:500;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background .15s,opacity .15s,transform .1s}
+button:hover:not(:disabled){filter:brightness(.97)}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button.primary:hover:not(:disabled){background:var(--accent-press);filter:none}
+button.ghost{background:transparent}
+button.ghost:hover:not(:disabled){background:var(--raised);filter:none}
+button.on{background:var(--accent-soft);color:var(--accent)}
+.icon{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:var(--muted)} .label{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;margin:0;letter-spacing:-.02em}
+kbd{font:500 11px var(--mono);border:1px solid var(--line-strong);border-radius:5px;padding:1px 6px;background:var(--panel);color:var(--muted);justify-self:start;box-shadow:0 1px 0 var(--line-strong)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- Join ---------- */
+#join{height:100%;overflow:auto;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));
+  background:radial-gradient(60vw 50vw at 20% 0%,var(--accent-soft),transparent 70%),var(--bg)}
+.card{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:32px 30px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow-lg)}
+.card label{display:flex;flex-direction:column;gap:5px;font-weight:500;font-size:13px}
+.card small{font-weight:400;color:var(--muted);font-size:12px}
+.card .primary{padding:10px;font-size:14px;border-radius:10px}
+.logo{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin-bottom:4px}
+.logo h1{font-size:28px!important}
+.card > p.muted:first-of-type{text-align:center}
+.mark{width:56px;height:56px;border-radius:14px;background:linear-gradient(160deg,#5ac8fa,#007aff 55%,#5856d6);display:grid;place-items:center;color:#fff;flex:none;box-shadow:0 4px 14px rgba(0,122,255,.35), inset 0 1px 0 rgba(255,255,255,.35)}
+.mark .icon{width:28px;height:28px;stroke-width:1.9}
+.err{color:var(--red);min-height:1.3em;font-size:12.5px;text-align:center}
+
+/* ---------- Shell ---------- */
+#app{height:100%;height:100dvh;display:grid;grid-template-columns:68px 1fr auto auto;grid-template-rows:minmax(0,1fr)}
+.rail{background:var(--sidebar);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 0}
+.rail .mark{width:38px;height:38px;border-radius:10px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,122,255,.3)}
+.rail .mark .icon{width:20px;height:20px}
+.rail button{width:42px;height:38px;padding:0;background:transparent;color:var(--muted);border-radius:9px;position:relative}
+.rail button:hover:not(:disabled){background:var(--line);filter:none}
+.rail button.on{background:var(--accent-soft);color:var(--accent)}
+.rail button .badge{position:absolute;top:3px;right:4px;min-width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;padding:0 4px}
+.rail .grow{flex:1}
+.streak{display:flex;flex-direction:column;align-items:center;font:600 17px var(--font-display);color:var(--orange);margin-bottom:6px}
+.streak::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--orange);margin-bottom:4px}
+.streak small{font:500 9px var(--font);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+.center{display:flex;flex-direction:column;min-width:0;min-height:0}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:var(--toolbar);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);border-bottom:1px solid var(--line)}
+.topbar .grow{flex:1}
+#finishBtn{background:var(--raised);color:var(--ink)}
+.statusbox{display:flex;align-items:center;gap:8px;background:var(--raised);border-radius:9px;padding:2px 10px;min-width:240px;flex:1;max-width:520px}
+.statusbox input{border:0;background:transparent;padding:6px 0;box-shadow:none!important}
+.timerpill{display:flex;align-items:center;gap:10px;background:var(--raised);border-radius:10px;padding:4px 4px 4px 12px}
+.timerpill .t{font:600 17px var(--mono);letter-spacing:-.01em}
+.timerpill .m{font-size:11px;color:var(--muted);line-height:1.15}
+.seg{display:inline-flex;background:var(--raised);border-radius:9px;padding:2px}
+.seg button{background:transparent;padding:4px 14px;border-radius:7px;color:var(--ink);font-weight:500}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px var(--line)}
+.count{display:flex;align-items:center;gap:7px;background:var(--raised);border-radius:9px;padding:6px 12px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.online{background:var(--green)} .dot.off{background:var(--red)} .dot.dnd{background:var(--orange)}
+
+/* ---------- Grid ---------- */
+.stage{flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;justify-content:center}
+.stage.pin{justify-content:flex-start}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.stage.pin .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.stage.pin .tile.pinned{grid-column:1 / -1;max-width:min(100%,1000px);justify-self:center;width:100%}
+.tile{position:relative;aspect-ratio:16/10;border-radius:18px;overflow:hidden;background:var(--tile);box-shadow:var(--shadow);transition:box-shadow .2s}
+.tile.speaking{box-shadow:0 0 0 3px var(--green),var(--shadow)}
+.tile.talking{box-shadow:0 0 0 3px var(--accent),var(--shadow)}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--tile)}
+.tile video.mirror{transform:scaleX(-1)}
+.tile .placeholder{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.7);font-size:13px;text-align:center;padding:16px;background:linear-gradient(160deg,#2c2c2e,#1c1c1e)}
+.tile .avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(160deg,#8e8e93,#636366);display:grid;place-items:center;font:500 30px var(--font-display);color:#fff;margin:0 auto 10px}
+.reqcard .placeholder{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:18px}
+.reqcard .placeholder b{color:var(--ink)}
+.reqcard .avatar{background:linear-gradient(160deg,#5ac8fa,#007aff)}
+.ov{position:absolute;display:flex;gap:6px;align-items:center;z-index:1}
+.ov.tl{top:12px;left:12px} .ov.tr{top:12px;right:12px} .ov.bl{left:12px;bottom:50px;flex-direction:column;align-items:flex-start;gap:5px} .ov.br{right:12px;bottom:50px}
+.chip{font-size:12px;font-weight:500;color:var(--hud-ink);background:var(--hud);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:7px;padding:3px 8px;display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.name{font-weight:600;font-size:13px}
+.chip.focus{background:rgba(0,122,255,.78);font-family:var(--mono)}
+.chip.break{background:rgba(52,199,89,.8);font-family:var(--mono)}
+.chip.hot{background:rgba(0,122,255,.85)}
+.chip.speak{background:rgba(52,199,89,.85)}
+.chip.mono{font-family:var(--mono)}
+.tile .msg{position:absolute;left:10px;right:10px;bottom:10px;background:var(--hud);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:#fff;border-radius:10px;padding:7px 12px;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
+.tile .msg:empty{display:none}
+.tile .hoverbar{position:absolute;left:50%;bottom:52px;transform:translate(-50%,6px);display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);padding:5px;border-radius:14px;background:rgba(30,30,32,.55);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 0 0 .5px rgba(255,255,255,.18);opacity:0;transition:opacity .18s,transform .18s;z-index:2}
+.tile .hoverbar{pointer-events:none}
+.tile:hover .hoverbar,.tile:focus-within .hoverbar,.tile.showbar .hoverbar{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+@media (hover:none){ .tile:hover:not(.showbar) .hoverbar,.tile:focus-within:not(.showbar) .hoverbar{opacity:0;pointer-events:none} }
+.hoverbar button{background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:6px 11px;font-size:12.5px}
+.hoverbar button:hover:not(:disabled){background:rgba(255,255,255,.26);filter:none}
+.hoverbar button.talk{background:#ffffff;color:#1d1d1f}
+.hoverbar button.talk.on{background:#ff3b30;color:#fff}
+.hoverbar button[data-a="unlink"]{color:#ff8a80}
+.reactpick{position:absolute;right:12px;bottom:96px;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:5px 8px;z-index:5;box-shadow:var(--shadow-lg)}
+.reactpick button{background:transparent;font-size:21px;padding:2px 4px;border-radius:50%}
+.reactpick button:hover:not(:disabled){background:var(--raised);transform:scale(1.15);filter:none}
+.floaty{position:absolute;font-size:32px;pointer-events:none;animation:floatup 1.5s cubic-bezier(.2,.7,.3,1) forwards;z-index:6}
+@keyframes floatup{from{transform:translateY(0) scale(.7);opacity:0}15%{opacity:1}to{transform:translateY(-110px) scale(1.2);opacity:0}}
+.emptyhint{grid-column:1 / -1;border:1px dashed var(--line-strong);border-radius:18px;padding:26px;color:var(--muted);text-align:center;background:var(--panel)}
+.emptyhint b{color:var(--ink);font-weight:600}
+
+/* ---------- Inspector panel ---------- */
+.side{width:340px;background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+.side header h2{font-size:20px!important}
+.side .body{flex:1;overflow:auto;padding:4px 16px 18px;display:flex;flex-direction:column;gap:14px}
+.box{background:var(--panel);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 0 .5px var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+.row > input{flex:1}
+.ring{width:200px;height:200px;margin:6px auto 0;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring svg circle:first-child{stroke:var(--raised)!important;stroke-width:9!important}
+#ringArc{stroke:var(--accent)!important;stroke-width:9!important;transition:stroke-dashoffset .9s linear}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.bigtime{font:300 46px/1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--raised);border-radius:9px;padding:2px}
+.modes button{font-size:12.5px;padding:5px 4px;background:transparent;border-radius:7px}
+.modes button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px var(--line)}
+#tStart{padding:9px;font-size:14px;border-radius:10px}
+.task{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}
+.task input[type=checkbox]{appearance:none;-webkit-appearance:none;width:20px;height:20px;flex:none;border:1.5px solid var(--line-strong);border-radius:50%;padding:0;background:transparent;cursor:pointer;display:grid;place-items:center}
+.task input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.task input[type=checkbox]:checked::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.task span{flex:1;min-width:0;overflow-wrap:anywhere}
+.task.done span{text-decoration:line-through;color:var(--muted)}
+.task button{padding:3px 7px;color:var(--muted)}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{border-radius:10px;padding:8px 10px;min-height:96px;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.06)}
+.note textarea{flex:1;border:0;background:transparent;padding:0;resize:none;font-size:13px;color:#1d1d1f;min-height:60px;box-shadow:none!important}
+.note .x{align-self:flex-end;background:transparent;padding:0 2px;color:#1d1d1f;opacity:.45}
+.chatlog{flex:1;display:flex;flex-direction:column;gap:6px;min-height:200px}
+.cm{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.cm.me{align-items:flex-end}
+.cm .who{font-size:11px;font-weight:500;color:var(--muted);padding:0 8px}
+.cm .who time{font-weight:400;margin-left:6px}
+.cm .t{background:var(--raised);color:var(--ink);border-radius:18px;padding:7px 12px;overflow-wrap:anywhere;max-width:85%;font-size:14px}
+.cm.me .t{background:var(--accent);color:#fff}
+.sound{display:flex;align-items:center;gap:12px}
+.sound span{width:96px;font-weight:500}
+.sound input{flex:1;padding:0;border:0;accent-color:var(--accent);box-shadow:none!important}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--panel);border-radius:12px;padding:12px 14px;box-shadow:0 0 0 .5px var(--line)}
+.stat .muted{font-size:12px}
+.stat b{display:block;font:600 24px var(--font-display);letter-spacing:-.02em;margin-top:2px}
+.stat:nth-child(1) b{color:var(--accent)} .stat:nth-child(2) b{color:var(--orange)} .stat:nth-child(3) b{color:var(--green)} .stat:nth-child(4) b{color:var(--purple)}
+.lb{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lb:last-child{border-bottom:0}
+.lb .rk{width:22px;font:600 13px var(--font);color:var(--muted);text-align:center}
+.lb .nm{flex:1;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.switch input{appearance:none;-webkit-appearance:none;width:38px;height:23px;flex:none;border-radius:12px;background:var(--lilac);border:0;padding:0;position:relative;cursor:pointer;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.switch input:checked{background:var(--green)}
+.switch input:checked::after{transform:translateX(15px)}
+.meter{height:5px;border-radius:3px;background:var(--raised);overflow:hidden}
+.meter > i{display:block;height:100%;width:0;background:var(--green)}
+
+.composer{position:sticky;bottom:0;background:var(--bg);padding-top:8px;display:flex;flex-direction:column;gap:8px}
+.emobtn{font-size:20px;padding:4px 6px;line-height:1}
+.emo{background:var(--panel);border-radius:14px;box-shadow:0 0 0 .5px var(--line),var(--shadow);padding:8px;display:flex;flex-direction:column;gap:6px}
+.emo-tabs{display:flex;flex-wrap:wrap;gap:2px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.emo-tabs button{background:transparent;font-size:18px;padding:4px 7px;border-radius:8px;flex:none}
+.emo-tabs button.on{background:var(--accent-soft)}
+.emo-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;padding:2px 2px 0}
+.emo-title .muted{text-transform:none;font-weight:400;letter-spacing:0}
+.emo-grid{display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:max-content;gap:2px;max-height:240px;overflow-y:auto;align-content:start}
+.emo-grid button{background:transparent;font-size:23px;padding:3px 0;border-radius:8px;line-height:1.25}
+.emo-grid button:hover:not(:disabled){background:var(--raised);transform:scale(1.15);filter:none}
+.emo-grid.wide{grid-template-columns:repeat(2,1fr);gap:6px}
+.emo-grid.wide button{font-size:14px;padding:9px 6px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--raised)}
+.cm .t.big{background:transparent!important;font-size:40px;line-height:1.15;padding:0 4px;color:inherit}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--hud);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:grid;place-items:center;z-index:30;padding:16px}
+.modal .card{max-width:400px}
+
+@media (prefers-reduced-motion: reduce){.floaty{display:none}*{transition:none!important}}
+@media (max-width:1000px){ .side{position:fixed;right:0;top:0;bottom:0;z-index:10;box-shadow:var(--shadow-lg)} }
+@media (max-width:640px){ #app{grid-template-columns:54px 1fr} .rail button{width:38px} .side{width:100%} .grid{grid-template-columns:1fr} }
+/* Group chat over the bottom of the video area */
+.chatcol{position:relative;width:var(--chatW,360px);min-width:min(260px,34vw);max-width:min(640px,40vw);display:flex;flex-direction:column;min-height:0;background:var(--bg);border-left:1px solid var(--line)}
+.chatcol header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 8px 16px;border-bottom:1px solid var(--line)}
+.chatcol header #chatMin{padding:5px;color:var(--muted)}
+.chatmini{display:none;flex-direction:column;align-items:center;gap:10px;background:transparent;color:var(--muted);padding:16px 0;width:100%;border-radius:0;position:relative}
+.chatmini:hover:not(:disabled){color:var(--accent);background:var(--raised);filter:none}
+.chatmini .vlabel{writing-mode:vertical-rl;font-size:12px;font-weight:600;letter-spacing:.04em}
+.chatmini .badge{position:absolute;top:8px;right:6px;min-width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;padding:0 4px}
+.chatcol.min{width:44px;min-width:44px}
+.chatcol.min > :not(.chatmini){display:none!important}
+.chatcol.min .chatmini{display:flex}
+.chatcol header h2{font-size:15px!important;margin:0}
+.chatgrip{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:3}
+.chatgrip:hover,.chatgrip.drag{background:var(--accent-soft)}
+.chatlog2{flex:1;min-height:0;overflow-y:auto;padding:20px 12px 6px;display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.chatlog2 > :first-child{margin-top:auto}
+.ol{max-width:100%;background:var(--panel);box-shadow:0 0 0 .5px var(--line);color:var(--ink);border-radius:12px;padding:5px 11px;font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.ol b{font-weight:650;margin-right:7px}
+.ol time{font-size:10.5px;color:var(--muted);margin-left:8px;white-space:nowrap}
+.ol.me{align-self:flex-end;background:var(--accent);color:#fff;box-shadow:none} .ol.me time{color:rgba(255,255,255,.7)}
+.ol.big .tx{font-size:30px;line-height:1.15;vertical-align:middle}
+.ol.hint{color:var(--muted);background:transparent;box-shadow:none;padding:4px 2px}
+.dockbar{position:relative;display:flex;align-items:center;gap:6px;margin:8px 10px 12px;padding:5px 5px 5px 6px;background:var(--panel);border-radius:12px;box-shadow:0 0 0 .5px var(--line-strong)}
+.dockbar textarea{flex:1;min-width:0;border:0;background:transparent;box-shadow:none!important;padding:7px 2px;font:inherit;font-size:14px;line-height:1.4;resize:none;max-height:160px;overflow-y:auto;color:var(--ink);outline:none}
+.dockbar{align-items:flex-end}
+.dockbar .emo{position:absolute;right:0;bottom:calc(100% + 8px);width:min(420px,calc(100vw - 100px));z-index:6}
+.micbtn{display:inline-flex;align-items:center;gap:6px;background:var(--raised);color:var(--ink);font-weight:600;border-radius:9px;padding:6px 12px}
+.micbtn .icon{width:16px;height:16px}
+.micbtn.on{background:var(--green);color:#fff}
+#toast{bottom:auto;top:70px}
+.soundtap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:20;background:var(--accent);color:#fff;font-weight:600;padding:9px 16px;border-radius:999px;box-shadow:var(--shadow-lg);white-space:nowrap}
+.center{position:relative;min-height:0;min-width:0}
+/* Phone held sideways (short screen): one compact toolbar row, chat beside the videos */
+@media (max-height:500px) and (orientation:landscape){
+  .topbar{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 10px;scrollbar-width:none}
+  .topbar::-webkit-scrollbar{display:none}
+  .topbar > *{flex:none}
+  .topbar .statusbox{display:none}
+  .rail{overflow-y:auto;gap:2px}
+  .chatcol header{padding:6px 8px 6px 12px} .chatcol header #chatCount{display:none}
+  .chatcol .dockbar{margin:6px 8px max(6px, env(safe-area-inset-bottom))}
+  .stage{padding:8px}
+}
+/* Small video tiles (phones, many people): keep only the essentials and make the buttons one scrollable row */
+.tile{container-type:inline-size}
+@container (max-width: 340px){
+  .tile [data-k=today], .tile [data-k=reacts], .tile [data-k=q]{display:none!important}
+  .tile .ov.tl .chip.name{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tile .msg{font-size:11.5px;padding:4px 8px;bottom:6px}
+  .tile .hoverbar{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;bottom:8px;max-width:calc(100% - 12px);scrollbar-width:none}
+  .tile .hoverbar::-webkit-scrollbar{display:none}
+  .tile .hoverbar button{flex:none;font-size:12px;padding:5px 9px}
+}
+.ol.showacts .acts{display:flex}
+#voiceBtn,.vplay,.tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tile{touch-action:manipulation}
+@media (hover:none){
+  input,textarea,select{font-size:16px!important}
+  .ol:hover:not(.showacts) .acts{display:none}
+  .ol .acts button{padding:6px 9px;font-size:14px}
+}
+.chatcol .dockbar{margin-bottom:max(12px, env(safe-area-inset-bottom))}
+.rail{padding-top:max(10px, env(safe-area-inset-top));padding-bottom:max(10px, env(safe-area-inset-bottom))}
+@media (max-width:640px){
+  .topbar{flex-wrap:wrap;gap:6px;padding:8px 10px;padding-top:max(8px, env(safe-area-inset-top))}
+  .topbar .statusbox{order:5;flex:1 1 100%}
+  #finishBtn{padding:6px 10px}
+  .tile .ov .chip{font-size:11px}
+}
+.ol.file{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 0;max-width:min(100%,340px)}
+.ol.file time{margin-left:auto}
+.fcard{flex-basis:100%;margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.fcard .frow{display:flex;align-items:center;gap:10px}
+.fcard .ficon{width:36px;height:36px;border-radius:9px;background:var(--raised);display:grid;place-items:center;font-size:18px;flex:none}
+.ol.me .fcard .ficon{background:rgba(255,255,255,.22)}
+.fcard .fname{font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+.fcard .fsub{font-size:11.5px;opacity:.7}
+.fcard .fbar{height:4px;border-radius:2px;background:var(--raised);overflow:hidden}
+.ol.me .fcard .fbar{background:rgba(255,255,255,.25)}
+.fcard .fbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.ol.me .fcard .fbar i{background:#fff}
+.fcard img,.fcard video{max-width:100%;max-height:260px;border-radius:9px;display:block;cursor:zoom-in;background:#000}
+.fcard a.fdl{align-self:flex-start;font-size:12.5px;font-weight:600;color:var(--accent);text-decoration:none;padding:4px 10px;border-radius:8px;background:var(--raised)}
+.ol.me .fcard a.fdl{color:#fff;background:rgba(255,255,255,.22)}
+.ol{position:relative}
+.ol .tx{white-space:pre-wrap}
+.ol.cont{margin-top:-4px}
+.ol code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--raised);padding:1px 5px;border-radius:5px}
+.ol.me code{background:rgba(255,255,255,.22)}
+.ol:has(.cb){width:100%}
+.ol .cb{position:relative;margin:5px 0 2px;white-space:normal}
+.ol .cb pre{margin:0;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:#1c1c1e;color:#f2f2f7;padding:30px 12px 10px;border-radius:9px;overflow-x:auto;white-space:pre;max-height:340px;tab-size:4}
+.ol .cbcopy{position:absolute;top:5px;right:5px;font-size:11px;padding:3px 8px;background:rgba(255,255,255,.14);color:#fff;border-radius:6px}
+.ol .cbcopy:hover{background:rgba(255,255,255,.26);filter:none}
+.ol .spoiler{background:currentColor;border-radius:4px;cursor:pointer;transition:background .2s}
+.ol .spoiler.shown{background:var(--raised);cursor:auto} .ol.me .spoiler.shown{background:rgba(255,255,255,.2)}
+.newline{align-self:stretch;display:flex;align-items:center;gap:8px;color:var(--red);font-size:10.5px;font-weight:700;letter-spacing:.06em;margin:4px 0}
+.newline::before{content:'';flex:1;height:1px;background:var(--red);opacity:.7}
+.newline span{background:var(--red);color:#fff;padding:1px 6px;border-radius:4px}
+.ol .tx a{color:inherit;text-decoration:underline}
+.ol .at{font-weight:650;color:var(--accent)} .ol.me .at{color:#fff;text-decoration:underline}
+.ol .at.me{background:rgba(255,204,0,.28);border-radius:4px;padding:0 2px}
+.ol.mention{box-shadow:0 0 0 1.5px #ffcc00}
+.ol.pinned{box-shadow:0 0 0 1.5px var(--accent)}
+.ol.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,40%{outline:3px solid #ffcc00;outline-offset:2px}100%{outline:3px solid transparent;outline-offset:2px}}
+.ol.sys{align-self:center;background:transparent;box-shadow:none;color:var(--muted);font-size:11.5px;padding:1px 8px;text-align:center}
+.ol .quote{display:block;font-size:12px;line-height:1.3;padding:4px 8px;margin:2px 0 5px;border-left:3px solid var(--accent);background:var(--raised);border-radius:6px;cursor:pointer;opacity:.9;max-height:3.2em;overflow:hidden}
+.ol.me .quote{border-left-color:#fff;background:rgba(255,255,255,.18)}
+.ol .acts{position:absolute;top:-15px;right:6px;display:none;gap:2px;padding:2px;background:var(--panel);border-radius:9px;box-shadow:0 0 0 .5px var(--line-strong),var(--shadow);z-index:3}
+.ol.me .acts{right:auto;left:6px}
+.ol:hover .acts{display:flex}
+.ol .acts button{background:transparent;color:var(--ink);padding:3px 6px;font-size:12.5px;border-radius:6px;line-height:1.2}
+.ol .acts button:hover{background:var(--raised);filter:none}
+.ol .reacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.ol .rc{background:var(--raised);color:var(--ink);font-size:12px;padding:2px 7px;border-radius:999px;line-height:1.3}
+.ol.me .rc{background:rgba(255,255,255,.22);color:#fff}
+.ol .rc.mine{box-shadow:0 0 0 1.5px var(--accent)} .ol.me .rc.mine{box-shadow:0 0 0 1.5px #fff}
+.rpick{position:fixed;z-index:60;display:flex;gap:2px;padding:4px;background:var(--panel);border-radius:999px;box-shadow:0 0 0 .5px var(--line-strong),var(--shadow-lg)}
+.rpick button{background:transparent;font-size:20px;padding:3px 5px;border-radius:999px;line-height:1}
+.rpick button:hover{background:var(--raised);transform:scale(1.15);filter:none}
+.ol.poll{min-width:min(100%,260px)}
+.pollc{flex-basis:100%;display:flex;flex-direction:column;gap:5px;margin-top:5px}
+.pollc .pq{font-weight:650}
+.pollc .po{position:relative;display:flex;align-items:center;gap:8px;text-align:left;background:var(--raised);color:inherit;padding:6px 10px;border-radius:8px;overflow:hidden;font-weight:500}
+.ol.me .pollc .po{background:rgba(255,255,255,.18)}
+.pollc .po i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 28%,transparent);transition:width .3s}
+.ol.me .pollc .po i{background:rgba(255,255,255,.3)}
+.pollc .po span{position:relative;flex:1} .pollc .po em{position:relative;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
+.pollc .po.on{box-shadow:0 0 0 1.5px var(--accent)} .ol.me .pollc .po.on{box-shadow:0 0 0 1.5px #fff}
+.pollc .pf{font-size:11px;opacity:.7}
+.fcard.voicec{min-width:210px}
+.vrow{display:flex;align-items:center;gap:10px}
+.vplay{width:32px;height:32px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:12px;flex:none}
+.ol.me .vplay{background:#fff;color:var(--accent)}
+.vbar{flex:1;height:4px;border-radius:2px;background:var(--raised);overflow:hidden;min-width:100px}
+.ol.me .vbar{background:rgba(255,255,255,.3)}
+.vbar i{display:block;height:100%;width:0;background:var(--accent)} .ol.me .vbar i{background:#fff}
+.vdur{font-size:12px;font-variant-numeric:tabular-nums;opacity:.8}
+.pinbar{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:12.5px;cursor:pointer}
+.pinbar .ptx{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinbar button{padding:2px 6px;color:var(--muted)}
+.quiettag{font-size:11px;font-weight:600;color:#bf8f00;background:rgba(255,204,0,.16);padding:2px 7px;border-radius:999px;white-space:nowrap}
+.chatfoot{position:relative;height:18px;padding:0 14px}
+.typing{font-size:11.5px;color:var(--muted);font-style:italic;height:18px;line-height:18px}
+.newpill{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:4;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;box-shadow:var(--shadow)}
+.composebar{display:flex;align-items:center;gap:8px;margin:0 10px -2px;padding:6px 6px 6px 12px;background:var(--raised);border-radius:10px 10px 0 0;font-size:12px}
+.composebar .ctx{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.composebar button{padding:2px 6px}
+.pollform{margin:0 10px 6px;padding:10px;background:var(--panel);border-radius:12px;box-shadow:0 0 0 .5px var(--line-strong);display:flex;flex-direction:column;gap:6px}
+.pollform .pfh{display:flex;align-items:center;justify-content:space-between}
+.pollform .pfh button{padding:2px 6px}
+.mentions,.plusmenu{position:absolute;left:0;bottom:calc(100% + 8px);z-index:7;min-width:220px;max-width:100%;background:var(--panel);border-radius:12px;box-shadow:0 0 0 .5px var(--line-strong),var(--shadow-lg);padding:4px;display:flex;flex-direction:column}
+.plusmenu{left:auto;min-width:180px}
+.mentions button,.plusmenu button{display:flex;align-items:center;gap:8px;background:transparent;color:var(--ink);text-align:left;padding:7px 9px;border-radius:8px;font-weight:500}
+.mentions button.on,.mentions button:hover,.plusmenu button:hover{background:var(--raised);filter:none}
+.mentions .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.voicerec{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;padding:0 4px;min-width:0;white-space:nowrap;overflow:hidden}
+.voicerec .recdot{width:9px;height:9px;border-radius:50%;background:var(--red);animation:recp 1s infinite;flex:none}
+.voicerec.cancel{color:var(--red)} .voicerec.cancel .muted{color:var(--red)}
+@keyframes recp{50%{opacity:.25}}
+#voiceBtn{touch-action:none}
+#voiceBtn.rec{background:var(--red);color:#fff;transform:scale(1.12)}
+.tile.patted{animation:patShake .5s ease}
+@keyframes patShake{0%,100%{transform:none}20%{transform:translateX(-7px) rotate(-1deg)}40%{transform:translateX(6px) rotate(1deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.chatcol.dropping::after{content:'Drop files to send to everyone';position:absolute;inset:8px;border:2px dashed var(--accent);border-radius:14px;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center;font-weight:600;color:var(--accent);z-index:8;pointer-events:none}
+/* Narrow window: videos on top, chat docked below them (always visible) */
+@media (max-width:860px) and (orientation:portrait){
+  #app{grid-template-columns:68px 1fr;grid-template-rows:minmax(0,1fr) auto}
+  .rail{grid-row:1 / span 2}
+  .center{grid-column:2;grid-row:1;min-height:0}
+  .chatcol{grid-column:2;grid-row:2;width:auto!important;min-width:0;max-width:none;height:var(--chatH,44vh);min-height:160px;max-height:75vh;border-left:0;border-top:1px solid var(--line)}
+  .chatgrip{left:0;right:0;top:-4px;bottom:auto;width:auto;height:8px;cursor:row-resize}
+  .chatcol.min{width:auto;min-width:0;height:auto;min-height:0}
+  .chatcol.min .chatmini{flex-direction:row;justify-content:center;padding:10px 0}
+  .chatcol.min .chatmini .vlabel{writing-mode:horizontal-tb}
+  .chatcol.min .chatmini .badge{position:static}
+  #chatMin svg{transform:rotate(90deg)}
+}
+@media (max-width:640px){ #app{grid-template-columns:54px 1fr} }
+</style>
+</head>
+<body>
+
+<!-- ================= Join ================= -->
+<section id="join">
+  <div class="card">
+    <div class="logo"><div class="mark"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8"/></svg></div><h1 style="font-size:24px">Tunnel</h1></div>
+    <p class="muted" style="margin:0">A focus room for your group. Everyone who opens Tunnel with the same group code is in the same room and can see each other. Your mic stays off until you turn it on.</p>
+    <label for="group">Group code <small>Share it only with your friends. Make it hard to guess.</small>
+      <input id="group" autocomplete="off" placeholder="e.g. bruin-drums-7731">
+    </label>
+    <label for="myname">Your name <small>Shown on your video and in the chat. Leave empty to be "Guest".</small>
+      <input id="myname" autocomplete="off" maxlength="30" placeholder="e.g. Yuan">
+    </label>
+    <button id="go" class="primary">Join room</button>
+    <div class="err" id="joinErr" role="alert"></div>
+    <p class="muted" style="margin:0;font-size:12px">Open in Chrome. Use headphones when you talk, so your music doesn't leak into the call.</p>
+  </div>
+</section>
+
+<!-- ================= App ================= -->
+<div id="app" hidden>
+  <nav class="rail" aria-label="Main">
+    <div class="mark" title="Tunnel"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8"/></svg></div>
+    <button data-panel="" class="on" title="Room"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button data-panel="timer" title="Focus timer (T)"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></button>
+    <button data-panel="tasks" title="Tasks & notes"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></button>
+    <button data-chat="1" title="Group chat (Enter)"><svg class="icon" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="badge" id="chatBadge" hidden>0</span></button>
+    <button data-panel="sounds" title="Ambient sounds"><svg class="icon" viewBox="0 0 24 24"><path d="M3 15c3-6 5 6 9 0s6 6 9 0M3 9c3-6 5 6 9 0s6 6 9 0"/></svg></button>
+    <button data-panel="stats" title="Stats & leaderboard"><svg class="icon" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+    <button data-panel="settings" title="Settings"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    <div class="grow"></div>
+    <div class="streak" title="Days in a row with at least 25 focus minutes"><span id="streakNum">0</span><small>streak</small></div>
+    <button id="themeBtn" title="Appearance: Automatic, Dark, Light"><svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </nav>
+
+  <div class="center">
+    <div class="topbar">
+      <button class="primary" id="finishBtn">Finish session</button>
+      <div class="statusbox">
+        <span class="label" style="white-space:nowrap">Status</span>
+        <input id="statusIn" maxlength="80" placeholder="What are you working on?">
+      </div>
+      <div class="grow"></div>
+      <div class="timerpill" title="Focus timer">
+        <div><div class="t num" id="pillTime">25:00</div><div class="m" id="pillMode">Ready to focus</div></div>
+        <button class="primary" id="pillStart" title="Start / pause (T)">Start</button>
+      </div>
+      <button id="micBtn" class="micbtn" title="Mic on / off for the whole room (M)"><svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Mic off</span></button>
+      <div class="seg" role="group" aria-label="View"><button class="on" data-view="grid">Grid</button><button data-view="pin">Pin</button></div>
+      <div class="count" title="People in the room"><span class="dot" id="presDot"></span><span id="countNum" class="num">1</span></div>
+    </div>
+    <button class="soundtap" id="soundTap" hidden>🔈 Tap anywhere to turn on sound</button>
+    <div class="stage" id="stage"><div class="grid" id="grid"></div></div>
+  </div>
+
+  <aside class="chatcol" id="chatCol" aria-label="Group chat">
+    <div class="chatgrip" id="chatGrip" title="Drag to resize"></div>
+    <button class="chatmini" id="chatExpand" title="Open chat" aria-label="Open chat"><svg class="icon" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="badge" id="chatMiniBadge" hidden>0</span><span class="vlabel">Chat</span></button>
+    <header><h2>Group chat</h2><span class="muted" id="chatCount" style="font-size:12px;flex:1">Everyone in the room sees this</span><button class="ghost" id="chatMin" title="Minimize chat" aria-label="Minimize chat"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></header>
+    <div class="pinbar" id="pinBar" hidden><span class="pi">📌</span><span class="ptx"></span><button class="ghost" id="pinX" title="Unpin" aria-label="Unpin">✕</button></div>
+    <div class="chatlog2" id="chatLog" aria-live="polite"></div>
+    <div class="chatfoot">
+      <button class="newpill" id="newPill" hidden></button>
+    </div>
+    <div class="composebar" id="composeBar" hidden><span class="ctx"></span><button class="ghost" id="composeX" aria-label="Cancel">✕</button></div>
+    <div class="dockbar">
+      <div class="emo" id="emoPick" hidden></div>
+      <div class="mentions" id="mentionList" hidden></div>
+      <button class="ghost emobtn" id="emoBtn" type="button" title="Emoji" aria-label="Emoji">😊</button>
+      <button class="ghost emobtn" id="fileBtn" type="button" title="Send a file (or drag files here, or paste a screenshot)" aria-label="Send a file"><svg class="icon" viewBox="0 0 24 24" style="width:19px;height:19px"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
+      <input type="file" id="fileIn" multiple hidden>
+      <textarea id="chatIn" rows="1" maxlength="4000" placeholder="Message everyone" autocomplete="off"></textarea>
+      <div class="voicerec" id="voiceRec" hidden><span class="recdot"></span><b id="voiceTime">0:00</b><span class="muted">release to send · slide away to cancel</span></div>
+      <button class="ghost emobtn" id="voiceBtn" type="button" title="Hold to record a voice message" aria-label="Hold to record a voice message"><svg class="icon" viewBox="0 0 24 24" style="width:19px;height:19px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="primary" id="chatSend">Send</button>
+    </div>
+  </aside>
+
+  <aside class="side" id="side" hidden>
+    <header><h2 id="sideTitle" style="font-size:18px"></h2><button class="ghost" id="sideClose" aria-label="Close panel"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="body" id="sideBody"></div>
+  </aside>
+</div>
+
+<!-- Finish session summary -->
+<div class="modal" id="finishModal" hidden>
+  <div class="card">
+    <h2>Session summary</h2>
+    <div class="statgrid">
+      <div class="stat"><span class="muted">Time in room</span><b id="sumRoom" class="num">0m</b></div>
+      <div class="stat"><span class="muted">Focus time</span><b id="sumFocus" class="num">0m</b></div>
+      <div class="stat"><span class="muted">Pomodoros</span><b id="sumPomo" class="num">0</b></div>
+      <div class="stat"><span class="muted">Tasks done</span><b id="sumTasks" class="num">0</b></div>
+    </div>
+    <div class="row"><button id="keepBtn" style="flex:1">Keep studying</button><button class="primary" id="leaveBtn" style="flex:1">Leave room</button></div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+/* ================= Helpers ================= */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d=''){ try{ const v = localStorage.getItem('tunnel.'+k); return v === null ? d : v; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('tunnel.'+k, typeof v === 'string' ? v : JSON.stringify(v)); }catch(e){} },
+  json(k, d){ try{ const v = localStorage.getItem('tunnel.'+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } }
+};
+const slug = s => String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss = ms => { const s = Math.max(0, Math.round(ms/1000)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); };
+const hm = min => min >= 60 ? Math.floor(min/60)+'h '+(Math.round(min)%60)+'m' : Math.round(min)+'m';
+const dayKey = d => { const x = d || new Date(); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2800); }
+
+/* ================= Theme ================= */
+// Appearance follows the Mac (System Settings › Appearance) unless you pick Light or Dark here.
+function applyTheme(t){ if(t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+applyTheme(store.get('appearance','system'));
+$('#themeBtn').addEventListener('click', () => { const order = ['system','dark','light']; const cur = store.get('appearance','system'); const t = order[(order.indexOf(cur)+1) % 3]; store.set('appearance', t); applyTheme(t); toast('Appearance: ' + ({system:'Automatic (follows your Mac)', dark:'Dark', light:'Light'}[t])); });
+
+/* ================= State ================= */
+let group = '', joinName = '', me = 'You', myId = '', mySlot = 0, peer = null, localStream = null, audioCtx = null, joinedAt = 0, micOn = false;
+const members = new Map(); // peer id -> member
+const dialing = new Map(); // peer id -> outgoing data connection still opening
+const sessionStats = { pomodoros:0, focusMin:0, tasksDone:0 };
+const settings = { mirror: store.get('mirror','1') === '1', sound: store.get('chime','1') === '1', quiet: store.get('quiet','1') === '1', msgSound: store.get('msgSound','1') === '1' };
+const myInfo = { status: store.get('status'), focusEnd: 0, mode: 'idle', pausedLeft: 0, todayMin: 0 };
+
+try{ ['group','me','members','nick'].forEach(k => localStorage.removeItem('tunnel.'+k)); }catch(e){}
+$('#group').value = ''; $('#myname').value = '';
+$('#go').addEventListener('click', join);
+['group','myname'].forEach(id => $('#'+id).addEventListener('keydown', e => { if(e.key === 'Enter') join(); }));
+
+/* ================= Join ================= */
+// Everyone with the same group code joins one room. Each person takes the first free seat (s1, s2, …) and connects to every other seat.
+const MAX_ROOM = 8;
+const roomPrefix = () => 'tunnel_' + slug(group) + '_s';
+const sid = n => roomPrefix() + n;
+const slotOf = id => Number(String(id).slice(roomPrefix().length)) || 0;
+const inRoom = id => String(id).startsWith(roomPrefix()) && slotOf(id) >= 1 && slotOf(id) <= MAX_ROOM;
+const vConstraint = id => id ? {deviceId:{exact:id}, width:{ideal:1280}, height:{ideal:720}} : {width:{ideal:1280}, height:{ideal:720}};
+const aConstraint = id => Object.assign(id ? {deviceId:{exact:id}} : {}, {echoCancellation:true, noiseSuppression:true, autoGainControl:true});
+async function join(){
+  const err = $('#joinErr'); err.textContent = '';
+  group = $('#group').value; joinName = $('#myname').value.trim().slice(0, 30); if(joinName) me = joinName;
+  if(slug(group).length < 4){ err.textContent = 'Group code needs at least 4 letters or numbers.'; return; }
+  if(typeof Peer === 'undefined'){ err.textContent = 'Could not load the connection library. Check your internet and reload.'; return; }
+  try{ localStream = await navigator.mediaDevices.getUserMedia({ video: vConstraint(store.get('camId')), audio: aConstraint(store.get('micId')) }); }
+  catch(e){
+    try{ localStream = await navigator.mediaDevices.getUserMedia({video:true, audio:true}); }
+    catch(e2){ err.textContent = 'Camera or microphone was blocked. Allow access in Chrome and in System Settings › Privacy & Security, then try again.'; return; }
+  }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  joinedAt = Date.now();
+  $('#join').hidden = true; $('#app').hidden = false;
+  $('#statusIn').value = myInfo.status;
+  loadDay(); renderStreak();
+  buildSelfTile();
+  renderEmptyHint(); renderMic(); renderChatLog();
+  startPeer(1);
+  setInterval(tick1s, 1000);
+  setInterval(connectLoop, 6000);
+  requestAnimationFrame(meterLoop);
+  keepAwake();
+}
+
+/* ================= Peer / connections ================= */
+function setPresence(kind){ $('#presDot').className = 'dot ' + kind; }
+function startPeer(slot){
+  if(slot > MAX_ROOM){ setPresence('off'); toast('This room is full ('+MAX_ROOM+' people). Try again later.'); return; }
+  const p = new Peer(sid(slot)); peer = p;
+  p.on('open', id => {
+    if(peer !== p) return;
+    myId = id; mySlot = slot;
+    if(!joinName) me = 'Guest ' + slot;
+    refreshSelfName(); setPresence('online'); toast('You joined the room'); addSys('You joined the room · code ' + group); connectLoop();
+  });
+  p.on('error', e => {
+    if(peer !== p) return;
+    if(e.type === 'unavailable-id' && !myId){ try{ p.destroy(); }catch(_){} startPeer(slot + 1); return; }
+    if(e.type === 'unavailable-id'){ setPresence('off'); toast('Lost your seat in the room. Leave and join again.'); return; }
+    if(e.type === 'peer-unavailable'){ const id = String(e.message||'').split(' ').pop(); const d = dialing.get(id); if(d){ dialing.delete(id); try{ d.close(); }catch(_){} } return; }
+    if(['network','server-error','socket-error','socket-closed'].includes(e.type)) setPresence('off');
+  });
+  p.on('disconnected', () => { if(peer !== p) return; setPresence('off'); setTimeout(() => { try{ if(peer === p && !p.destroyed){ p.reconnect(); setPresence('online'); } }catch(_){} }, 2000); });
+  p.on('call', onCall);
+  p.on('connection', onConn);
+}
+function newMember(id, name){
+  const m = { id, key:id, name: name || 'Guest ' + slotOf(id), call:null, conn:null, audio:null, remote:null, live:false, info:{}, tile:null, analyser:null, theyMic:false };
+  members.set(id, m); return m;
+}
+// One data connection per pair: when both sides connect at once, the one opened by the lower seat wins.
+const iWin = id => mySlot < slotOf(id);
+function connectLoop(){
+  if(!peer || !peer.open || !myId) return;
+  for(let s = 1; s <= MAX_ROOM; s++){
+    const id = sid(s); if(id === myId) continue;
+    const m = members.get(id);
+    if(m && m.conn && m.conn.open){ if(!m.call && iWin(id)) placeCall(m); continue; }
+    const d = dialing.get(id);
+    if(d && Date.now() - d._at < 10000) continue;
+    if(d){ dialing.delete(id); try{ d.close(); }catch(_){} }
+    let c; try{ c = peer.connect(id, {metadata:{name:me}, reliable:true}); }catch(_){ c = null; }
+    if(!c) continue;
+    c._at = Date.now(); c._out = true; dialing.set(id, c);
+    c.on('open', () => { if(dialing.get(id) === c) dialing.delete(id); adoptConn(id, c, ''); });
+    const drop = () => { if(dialing.get(id) === c) dialing.delete(id); };
+    c.on('close', drop); c.on('error', drop);
+  }
+}
+function onConn(conn){
+  if(!inRoom(conn.peer)){ try{ conn.close(); }catch(_){} return; }
+  conn.on('open', () => adoptConn(conn.peer, conn, conn.metadata && conn.metadata.name));
+}
+function adoptConn(id, conn, name){
+  const m = members.get(id) || newMember(id, name);
+  if(name) m.name = String(name).slice(0, 40);
+  if(m.conn && m.conn !== conn && m.conn.open){
+    const opener = c => c._out ? mySlot : slotOf(id);
+    if(opener(conn) > opener(m.conn)){ try{ conn.close(); }catch(_){} return; }
+    const old = m.conn; m.conn = null; try{ old.close(); }catch(_){}
+  }
+  m.conn = conn;
+  conn.on('data', d => { if(m.conn === conn) onData(m, d); });
+  conn.on('close', () => { if(m.conn === conn) dropMember(m); });
+  conn.on('error', () => { if(m.conn === conn) dropMember(m); });
+  send(m, infoMsg());
+  send(m, {t:'mic', on: micOn});
+  if(chats.some(c => !c.file && c.kind !== 'sys')) send(m, histPayload());
+  if(!m.call && iWin(id)) placeCall(m);
+  if(currentPanel === 'settings') renderPanel();
+}
+function perCallStream(m){
+  try{ m.audio && m.audio.stop(); }catch(_){}
+  m.audio = localStream.getAudioTracks()[0].clone(); m.audio.enabled = micOn;
+  return new MediaStream([localStream.getVideoTracks()[0], m.audio]);
+}
+function placeCall(m){
+  const call = peer.call(m.id, perCallStream(m), {metadata:{name:me}});
+  if(call) wireCall(m, call);
+}
+function onCall(call){
+  if(!inRoom(call.peer)){ try{ call.close(); }catch(_){} return; }
+  const m = members.get(call.peer) || newMember(call.peer, call.metadata && call.metadata.name);
+  if(m.call && m.call !== call){ const old = m.call; m.call = null; try{ old.close(); }catch(_){} }
+  call.answer(perCallStream(m));
+  wireCall(m, call);
+}
+function wireCall(m, call){
+  m.call = call;
+  call.on('stream', s => { if(m.call !== call) return; const first = !m.live; m.remote = s; m.live = true; m.analyser = makeAnalyser(s); renderTile(m); updateCount(); if(first){ toast(m.name+' joined'); addSys(m.name+' joined the room'); } });
+  const end = () => { if(m.call !== call) return; m.call = null; dropMedia(m); };
+  call.on('close', end); call.on('error', end);
+}
+function dropMedia(m){
+  try{ m.audio && m.audio.stop(); }catch(_){}
+  Object.assign(m, {audio:null, remote:null, live:false, analyser:null});
+  if(m.tile){ m.tile.remove(); m.tile = null; }
+  updateCount(); renderEmptyHint();
+}
+function dropMember(m){
+  if(!members.has(m.id)) return;
+  const was = m.live;
+  const c = m.call, d = m.conn; m.call = null; m.conn = null;
+  try{ c && c.close(); }catch(_){} try{ d && d.close(); }catch(_){}
+  dropMedia(m); members.delete(m.id); failFilesFrom(m.id);
+  if(was){ toast(m.name+' left'); addSys(m.name+' left the room'); }
+  typers.delete(m.id);
+  if(currentPanel === 'stats' || currentPanel === 'settings') renderPanel();
+}
+function send(m, msg){ try{ if(m.conn && m.conn.open) m.conn.send(msg); }catch(_){} }
+function broadcast(msg){ for(const m of members.values()) send(m, msg); }
+function infoMsg(){ return {t:'info', pomos: dayData.pomos || 0, name: me, status: myInfo.status, focusEnd: myInfo.focusEnd, mode: myInfo.mode, pausedLeft: myInfo.pausedLeft, todayMin: Math.round(myInfo.todayMin), streak: streak()}; }
+function onData(m, d){
+  if(!d || typeof d !== 'object') return;
+  if(d.t === 'info'){ roomEvents(m, m.info || {}, d); m.info = d; if(d.name) m.name = String(d.name).slice(0, 40); updateTileInfo(m); if(currentPanel === 'stats' || currentPanel === 'settings') renderPanel(); }
+  else if(d.t === 'react'){ const e = String(d.e||'').slice(0,4); floatEmoji(selfTile, e); bumpReacts(); toast(m.name+' sent you '+e); }
+  else if(d.t === 'mic'){ m.theyMic = !!d.on; updateTileInfo(m); }
+  else if(['chat','typing','cedit','cdel','creact','cpin','pvote','pat'].includes(d.t)){ onChatData(m, d); }
+  else if(d.t === 'fmeta' || d.t === 'fc' || d.t === 'fend' || d.t === 'fcancel'){ onFileData(m, d); }
+  else if(d.t === 'hist' && Array.isArray(d.items)){ receiveHist(d); }
+  else if(d.t === 'gtimer'){ joinGroupTimer(m, d); }
+  else if(d.t === 'bye'){ dropMember(m); }
+}
+function roomEvents(m, prev, d){
+  if(!m.live) return;
+  const now = Date.now();
+  if(d.mode === 'focus' && d.focusEnd > now && !(prev.mode === 'focus' && prev.focusEnd) && Math.abs(d.focusEnd - lastGroupEnd) > 4000)
+    addSys(m.name + ' started focusing · ' + Math.max(1, Math.round((d.focusEnd - now) / 60000)) + ' min');
+  if(prev.pomos !== undefined && (d.pomos || 0) > prev.pomos) addSys(m.name + ' finished a focus session 🎉');
+}
+function updateCount(){ let n = 1; for(const m of members.values()) if(m.live) n++; $('#countNum').textContent = n; }
+
+/* ================= Mic (one switch for the whole room) ================= */
+function setMic(on){
+  micOn = on;
+  if(on && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  for(const m of members.values()) if(m.audio) m.audio.enabled = on;
+  broadcast({t:'mic', on});
+  renderMic();
+  toast(on ? 'Mic on: everyone in the room can hear you' : 'Mic off');
+}
+function renderMic(){
+  const b = $('#micBtn'); if(b){ b.classList.toggle('on', micOn); b.querySelector('span').textContent = micOn ? 'Mic on' : 'Mic off'; }
+  updateSelfTile();
+}
+$('#micBtn').addEventListener('click', () => setMic(!micOn));
+
+/* ================= Phones & tablets ================= */
+const isTouch = matchMedia('(hover:none)').matches;
+// Tap a video to show its buttons (there is no mouse hover on a phone).
+function wireTouchTile(t){
+  if(!isTouch) return;
+  t.addEventListener('click', ev => {
+    if(ev.target.closest('.hoverbar button')){ setTimeout(() => t.classList.remove('showbar'), 1200); return; }
+    const on = !t.classList.contains('showbar');
+    document.querySelectorAll('.tile.showbar').forEach(x => x.classList.remove('showbar'));
+    t.classList.toggle('showbar', on);
+  });
+}
+// Phones often block sound until you tap once: show a banner and unlock everything on the first tap.
+let soundBlocked = false;
+function needSoundTap(){ if(soundBlocked) return; soundBlocked = true; const b = $('#soundTap'); if(b) b.hidden = false; }
+function unlockSound(){
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  if(!soundBlocked) return; soundBlocked = false; const b = $('#soundTap'); if(b) b.hidden = true;
+  for(const m of members.values()) if(m.video && m.video.dataset.autoMuted === '1'){ m.video.muted = false; m.video.dataset.autoMuted = ''; m.video.play().catch(()=>{}); const mb = m.tile && m.tile.querySelector('[data-a=mute]'); if(mb) mb.textContent = 'Mute them'; }
+}
+document.addEventListener('pointerdown', unlockSound, true);
+// Keep the screen awake while you're in the room (supported browsers only).
+let wakeLock = null;
+async function keepAwake(){ try{ if('wakeLock' in navigator && !document.hidden && localStream) wakeLock = await navigator.wakeLock.request('screen'); }catch(_){} }
+// iPhone stops the camera when Tunnel goes to the background; get it back when you return.
+async function recoverCamera(){
+  if(!localStream || document.hidden) return;
+  const v = localStream.getVideoTracks()[0], a = localStream.getAudioTracks()[0];
+  const dead = t => !t || t.readyState === 'ended';
+  if(!dead(v) && !dead(a)) return;
+  const camWasOff = v && !v.enabled;
+  let fresh;
+  try{ fresh = await navigator.mediaDevices.getUserMedia({ video: dead(v) ? vConstraint(store.get('camId')) : false, audio: dead(a) ? aConstraint(store.get('micId')) : false }); }
+  catch(_){ toast('Could not get the camera back. Leave and join again.'); return; }
+  for(const t of fresh.getTracks()){
+    const old = t.kind === 'video' ? v : a; if(old) localStream.removeTrack(old); localStream.addTrack(t);
+    if(t.kind === 'video' && camWasOff) t.enabled = false;
+  }
+  if(selfTile){ const sv = selfTile.querySelector('video'); sv.srcObject = localStream; sv.play().catch(()=>{}); }
+  for(const m of members.values()){
+    const pc = m.call && m.call.peerConnection; if(!pc) continue;
+    for(const sender of pc.getSenders()){
+      const kind = sender.track ? sender.track.kind : null;
+      if(kind === 'video' && dead(v)) sender.replaceTrack(localStream.getVideoTracks()[0]).catch(()=>{});
+      if(kind === 'audio' && dead(a)){ try{ m.audio && m.audio.stop(); }catch(_){} m.audio = localStream.getAudioTracks()[0].clone(); m.audio.enabled = micOn; sender.replaceTrack(m.audio).catch(()=>{}); }
+    }
+  }
+  if(dead(a)) micAn = null;
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ keepAwake(); setTimeout(recoverCamera, 400); } });
+
+/* ================= Tiles ================= */
+let selfTile = null, view = 'grid', pinnedKey = '__me';
+function buildSelfTile(){
+  const t = document.createElement('div'); t.className = 'tile'; t.dataset.key = '__me';
+  t.innerHTML = '<video autoplay muted playsinline></video><div class="placeholder" hidden><div><div class="avatar" data-k="av"></div>Your camera is off</div></div>'+
+    '<div class="ov tl"><span class="chip name" data-k="name"></span></div>'+
+    '<div class="ov tr"><span class="chip mono" data-k="today" title="Focus time today">0m today</span></div>'+
+    '<div class="ov bl"><span class="chip" data-k="timer" hidden></span><span class="chip hot" data-k="talkinfo" hidden></span></div>'+
+    '<div class="ov br"><span class="chip" data-k="reacts" title="Encouragement received today">🙌 <span class="num">0</span></span></div>'+
+    '<div class="msg" data-k="msg"></div>'+
+    '<div class="hoverbar"><button data-a="mic">Mic</button><button data-a="cam">Camera off</button><button data-a="mirror">Mirror</button><button data-a="pin">Pin</button><button data-a="status">Edit status</button></div>';
+  const v = t.querySelector('video'); v.srcObject = localStream; v.classList.toggle('mirror', settings.mirror);
+  t.querySelector('[data-a=mic]').addEventListener('click', () => setMic(!micOn));
+  t.querySelector('[data-a=cam]').addEventListener('click', toggleCamera);
+  t.querySelector('[data-a=mirror]').addEventListener('click', () => { settings.mirror = !settings.mirror; store.set('mirror', settings.mirror ? '1':'0'); v.classList.toggle('mirror', settings.mirror); });
+  t.querySelector('[data-a=pin]').addEventListener('click', () => setPin('__me'));
+  t.querySelector('[data-a=status]').addEventListener('click', () => $('#statusIn').focus());
+  t.addEventListener('dblclick', ev => { if(ev.target.closest('.hoverbar')) return; pat(myId, me); });
+  wireTouchTile(t);
+  selfTile = t; $('#grid').appendChild(t);
+  refreshSelfName();
+}
+function refreshSelfName(){
+  if(!selfTile) return;
+  selfTile.querySelector('[data-k=name]').textContent = me + ' (you)';
+  selfTile.querySelector('[data-k=av]').textContent = (me[0] || '?').toUpperCase();
+  updateSelfTile();
+}
+function renderEmptyHint(){
+  let h = $('#emptyHint');
+  const anyLive = [...members.values()].some(m => m.live);
+  if(anyLive){ if(h) h.remove(); return; }
+  if(!h){ h = document.createElement('div'); h.id = 'emptyHint'; h.className = 'emptyhint'; $('#grid').appendChild(h); }
+  h.innerHTML = 'You\'re the first one here. Friends who open Tunnel with the group code <b>'+esc(group)+'</b> appear here automatically.';
+}
+function renderTile(m){
+  if(m.tile) m.tile.remove();
+  const t = document.createElement('div'); t.className = 'tile'; t.dataset.key = m.key; t.tabIndex = 0;
+  t.innerHTML = '<video autoplay playsinline></video>'+
+    '<div class="ov tl"><span class="chip name" data-k="name"></span><span class="chip speak" data-k="spk" hidden>speaking</span></div>'+
+    '<div class="ov tr"><span class="chip mono" data-k="q" title="Connection">…</span><span class="chip mono" data-k="today">0m today</span></div>'+
+    '<div class="ov bl"><span class="chip" data-k="timer" hidden></span><span class="chip hot" data-k="talkinfo" hidden></span></div>'+
+    '<div class="msg" data-k="msg"></div>'+
+    '<div class="hoverbar">'+
+      '<button data-a="react" title="Send encouragement">Encourage</button>'+
+      '<button data-a="pin">Pin</button>'+
+      '<button data-a="pip" title="Float over other apps">Float</button>'+
+      '<button data-a="mute">Mute them</button>'+
+      '<button data-a="flip">Flip</button>'+
+      '<button data-a="pat" title="Pat (拍一拍)">Pat 👋</button>'+
+    '</div>';
+  const v = t.querySelector('video'); v.srcObject = m.remote; v.volume = Number(store.get('vol.'+slotOf(m.id),'1'));
+  m.tile = t; m.video = v;
+  t.querySelector('[data-a=react]').addEventListener('click', ev => { ev.stopPropagation(); openReactPicker(m, t); });
+  t.querySelector('[data-a=pin]').addEventListener('click', () => setPin(pinnedKey === m.key && view === 'pin' ? '__me' : m.key));
+  const pip = t.querySelector('[data-a=pip]'); if(!document.pictureInPictureEnabled) pip.disabled = true;
+  pip.addEventListener('click', async () => { try{ document.pictureInPictureElement === v ? await document.exitPictureInPicture() : await v.requestPictureInPicture(); }catch(_){ toast('Floating window is not available here.'); } });
+  const mute = t.querySelector('[data-a=mute]');
+  mute.addEventListener('click', () => { v.muted = !v.muted; mute.textContent = v.muted ? 'Unmute them' : 'Mute them'; });
+  t.querySelector('[data-a=flip]').addEventListener('click', () => v.classList.toggle('mirror'));
+  t.querySelector('[data-a=pat]').addEventListener('click', ev => { ev.stopPropagation(); pat(m.id, m.name); });
+  wireTouchTile(t);
+  t.addEventListener('dblclick', ev => { if(ev.target.closest('.hoverbar')) return; pat(m.id, m.name); });
+  const hint = $('#emptyHint'); if(hint) hint.remove();
+  $('#grid').appendChild(t);
+  v.play().catch(() => { v.muted = true; v.dataset.autoMuted = '1'; v.play().catch(()=>{}); mute.textContent = 'Unmute them'; needSoundTap(); });
+  updateTileInfo(m); applyView();
+}
+function timerText(info){
+  if(info.mode !== 'focus' && info.mode !== 'break') return null;
+  const left = info.pausedLeft ? info.pausedLeft : (info.focusEnd - Date.now());
+  if(left <= 0 && !info.pausedLeft) return null;
+  return {cls: info.mode, text: (info.mode === 'focus' ? 'Focus ' : 'Break ') + mmss(left) + (info.pausedLeft ? ' · paused' : '')};
+}
+function paintTimerChip(tile, info){
+  if(!tile) return; const c = tile.querySelector('[data-k=timer]'); const tt = timerText(info);
+  if(!tt){ c.hidden = true; return; }
+  c.hidden = false; c.className = 'chip ' + tt.cls; c.textContent = tt.text;
+}
+function updateTileInfo(m){
+  const t = m.tile; if(!t) return;
+  t.querySelector('[data-k=name]').textContent = m.name;
+  t.querySelector('[data-k=msg]').textContent = m.info.status || '';
+  t.querySelector('[data-k=today]').textContent = hm(m.info.todayMin || 0) + ' today';
+  paintTimerChip(t, m.info);
+  const ti = t.querySelector('[data-k=talkinfo]');
+  ti.hidden = !m.theyMic; ti.textContent = 'Mic on';
+}
+function updateSelfTile(){
+  if(!selfTile) return;
+  selfTile.querySelector('[data-k=msg]').textContent = myInfo.status || '';
+  selfTile.querySelector('[data-k=today]').textContent = hm(myInfo.todayMin) + ' today';
+  paintTimerChip(selfTile, myInfo);
+  const ti = selfTile.querySelector('[data-k=talkinfo]');
+  ti.hidden = !micOn; ti.textContent = 'Mic on · everyone hears you';
+  selfTile.classList.toggle('talking', micOn);
+  selfTile.querySelector('[data-a=mic]').textContent = micOn ? 'Mic off' : 'Mic on';
+  selfTile.querySelector('[data-k=reacts] .num').textContent = dayData.reacts || 0;
+}
+function setPin(key){ pinnedKey = key; if(view !== 'pin') setView('pin'); else applyView(); }
+function setView(v){ view = v; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v)); applyView(); }
+// Grid view: pick the column count that makes every video as big as possible while all of them fit on screen (no scrolling).
+function fitGrid(){
+  const stage = $('#stage'), grid = $('#grid'); if(!stage || !grid) return;
+  if(view !== 'grid'){ grid.style.gridTemplateColumns = ''; grid.style.justifyContent = ''; stage.style.overflow = ''; return; }
+  const n = grid.querySelectorAll('.tile').length; if(!n) return;
+  const cs = getComputedStyle(stage), gap = 14, R = 1.6;
+  const hint = $('#emptyHint'); const hintH = hint ? hint.offsetHeight + gap : 0;
+  const W = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - hintH;
+  let best = {w:0, c:1};
+  for(let c = 1; c <= n; c++){
+    const r = Math.ceil(n / c);
+    const w = Math.min((W - gap*(c-1)) / c, (H - gap*(r-1)) / r * R);
+    if(w > best.w + 0.5) best = {w, c};
+  }
+  const w = Math.max(120, Math.floor(best.w));
+  grid.style.gridTemplateColumns = 'repeat(' + best.c + ', ' + w + 'px)';
+  grid.style.justifyContent = 'center';
+  stage.style.overflow = best.w >= 120 ? 'hidden' : 'auto';
+}
+new ResizeObserver(() => fitGrid()).observe($('#stage'));
+new MutationObserver(() => fitGrid()).observe($('#grid'), {childList:true});
+function applyView(){
+  $('#stage').classList.toggle('pin', view === 'pin');
+  fitGrid();
+  document.querySelectorAll('.tile').forEach(t => t.classList.toggle('pinned', view === 'pin' && t.dataset.key === pinnedKey));
+  if(view === 'pin'){ const p = document.querySelector('.tile.pinned'); if(p) $('#grid').prepend(p); }
+}
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+/* Reactions */
+const EMOJI = ['🙌','🔥','💪','☕','🌻','❤️','👏','😴'];
+function openReactPicker(m, tile){
+  const old = tile.querySelector('.reactpick'); if(old){ old.remove(); return; }
+  const p = document.createElement('div'); p.className = 'reactpick';
+  p.innerHTML = EMOJI.map(e => '<button aria-label="Send '+e+'">'+e+'</button>').join('');
+  p.querySelectorAll('button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); send(m, {t:'react', e:b.textContent}); floatEmoji(tile, b.textContent); p.remove(); }));
+  tile.appendChild(p);
+  setTimeout(() => document.addEventListener('click', function off(ev){ if(!p.contains(ev.target)){ p.remove(); document.removeEventListener('click', off); } }), 0);
+}
+function floatEmoji(tile, e){
+  if(!tile) return; const f = document.createElement('div'); f.className = 'floaty'; f.textContent = e;
+  f.style.left = (20 + Math.random()*60) + '%'; f.style.bottom = '50px'; tile.appendChild(f); setTimeout(() => f.remove(), 1700);
+}
+function bumpReacts(){ dayData.reacts = (dayData.reacts||0) + 1; saveDay(); updateSelfTile(); }
+
+/* ================= Status ================= */
+$('#statusIn').addEventListener('change', e => { myInfo.status = e.target.value.trim(); store.set('status', myInfo.status); updateSelfTile(); broadcast(infoMsg()); toast('Status updated'); });
+$('#statusIn').addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
+
+/* ================= Focus timer ================= */
+const timerCfg = store.json('timerCfg', {focus:25, short:5, long:15, autoNext:true, rounds:4});
+let tState = { mode:'focus', running:false, end:0, left: timerCfg.focus*60000, round:1, startedAt:0 };
+function modeLen(mo){ return (mo === 'focus' ? timerCfg.focus : mo === 'short' ? timerCfg.short : timerCfg.long) * 60000; }
+function setMode(mo){ tState = {mode:mo, running:false, end:0, left:modeLen(mo), round:tState.round, startedAt:0}; syncTimer(); }
+function startPause(){
+  if(tState.running){ creditFocus(); tState.left = tState.end - Date.now(); tState.running = false; }
+  else { tState.end = Date.now() + tState.left; tState.running = true; tState.startedAt = Date.now(); if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }
+  syncTimer();
+}
+function resetTimer(){ if(tState.running) creditFocus(); tState.running = false; tState.left = modeLen(tState.mode); syncTimer(); }
+function creditFocus(){
+  if(tState.mode !== 'focus' || !tState.running || !tState.startedAt) return;
+  const min = (Date.now() - tState.startedAt) / 60000; tState.startedAt = Date.now();
+  addFocusMinutes(min);
+}
+function finishPhase(){
+  if(tState.mode === 'focus'){ creditFocus(); sessionStats.pomodoros++; dayData.pomos = (dayData.pomos||0)+1; saveDay(); chime(3); toast('Focus session done. Take a break.'); addSys('You finished a focus session 🎉'); }
+  else { chime(2); toast('Break over. Back to focus.'); }
+  const next = tState.mode === 'focus' ? (tState.round % timerCfg.rounds === 0 ? 'long' : 'short') : 'focus';
+  if(tState.mode !== 'focus') tState.round++;
+  setMode(next);
+  if(timerCfg.autoNext) startPause();
+}
+function syncTimer(){
+  const label = {focus:'Focus', short:'Short break', long:'Long break'}[tState.mode];
+  const touched = tState.running || tState.left < modeLen(tState.mode);
+  myInfo.mode = touched ? (tState.mode === 'focus' ? 'focus' : 'break') : 'idle';
+  myInfo.focusEnd = tState.running ? tState.end : 0;
+  myInfo.pausedLeft = !tState.running && touched ? tState.left : 0;
+  $('#pillMode').textContent = tState.running ? label + ' · round ' + tState.round : (touched ? label + ' · paused' : (tState.mode === 'focus' ? 'Ready to focus' : label));
+  $('#pillStart').textContent = tState.running ? 'Pause' : 'Start';
+  paintTime();
+  updateSelfTile(); broadcast(infoMsg());
+  if(currentPanel === 'timer') renderPanel();
+}
+function paintTime(){
+  const left = tState.running ? tState.end - Date.now() : tState.left;
+  $('#pillTime').textContent = mmss(left);
+  const big = $('#bigTime'); if(big) big.textContent = mmss(left);
+  const arc = $('#ringArc'); if(arc){ const frac = Math.max(0, Math.min(1, left / modeLen(tState.mode))); arc.style.strokeDashoffset = String(553 * (1 - frac)); }
+  document.title = tState.running ? mmss(left) + ' · ' + (tState.mode === 'focus' ? 'Focus' : 'Break') + ' · Tunnel' : 'Tunnel';
+}
+$('#pillStart').addEventListener('click', startPause);
+// Group focus: one person starts the same countdown for everyone in the room.
+function startTogether(){
+  if(tState.running) creditFocus();
+  const len = timerCfg.focus * 60000, end = Date.now() + len;
+  tState = {mode:'focus', running:true, end, left:len, round:tState.round, startedAt:Date.now()};
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  lastGroupEnd = end; broadcast({t:'gtimer', len, end, min: timerCfg.focus});
+  syncTimer(); toast('Focus session started for everyone'); addSys('You started a ' + timerCfg.focus + '-minute focus for everyone');
+}
+function joinGroupTimer(m, d){
+  const len = Math.max(60000, Math.min(180*60000, Number(d.len) || 0)), end = Math.min(Number(d.end) || 0, Date.now() + len);
+  if(end <= Date.now()) return;
+  if(tState.running) creditFocus();
+  tState = {mode:'focus', running:true, end, left:end - Date.now(), round:tState.round, startedAt:Date.now()};
+  lastGroupEnd = end; syncTimer(); chime(1); toast(m.name+' started a '+Math.round(len/60000)+'-minute focus session for everyone'); addSys(m.name+' started a '+Math.round(len/60000)+'-minute focus for everyone');
+}
+function chime(n){
+  if(!settings.sound || !audioCtx) return;
+  for(let i=0;i<n;i++){ const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+    const t0 = audioCtx.currentTime + i*0.35; g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.25,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3); o.start(t0); o.stop(t0+0.32); }
+}
+
+/* ================= Day stats / streak ================= */
+let dayData = {};
+function loadDay(){ const all = store.json('days', {}); dayData = all[dayKey()] || {min:0, pomos:0, reacts:0, tasks:0}; myInfo.todayMin = dayData.min || 0; }
+function saveDay(){ const all = store.json('days', {}); all[dayKey()] = dayData; store.set('days', all); }
+function addFocusMinutes(min){ if(min <= 0) return; dayData.min = (dayData.min||0) + min; myInfo.todayMin = dayData.min; sessionStats.focusMin += min; saveDay(); renderStreak(); updateSelfTile(); broadcast(infoMsg()); }
+function streak(){
+  const all = store.json('days', {}); let n = 0; const d = new Date();
+  if(!((all[dayKey(d)]||{}).min >= 25)) d.setDate(d.getDate()-1);
+  for(let guard=0; guard<3650; guard++){ if((all[dayKey(d)]||{}).min >= 25){ n++; d.setDate(d.getDate()-1); } else break; }
+  return n;
+}
+function renderStreak(){ $('#streakNum').textContent = streak(); }
+
+/* ================= Tasks & notes ================= */
+let tasks = store.json('tasks', []);
+let notes = store.json('notes', [{c:'#fff3b0', t:''}]);
+const NOTE_COLORS = ['#fff3b0','#d9f5d0','#d6e8ff','#ffdbe6','#e8defc'];
+const saveTasks = () => store.set('tasks', tasks);
+const saveNotes = () => store.set('notes', notes);
+
+/* ================= Emoji (chat) ================= */
+// Unicode emoji, drawn by the Mac's own Apple Color Emoji font. The "WeChat" tab holds the standard emoji closest to WeChat's classic expressions.
+const EMOJI_SETS = [
+  ['wechat','💬','WeChat favorites','🙂😊😁😄😆😂🤣😭😹🥹😅😓😰😥😢😿😞😔😟🙁😕🫤😣😖😫😩🥺🥲😳😱🙀😨😧😦😮😯😲🤯😵😵‍💫🫨😏😒🙄😑😐😶🫥🤐🤫🤭🫢🫣🤔🧐🤨😬😤😠😡🤬👿😈💀☠️🤡🤮🤢🤧🤒😷🤕🥵🥶😴😪🥱🤤😋😛😜😝🤪😎🤓🥸🥳🤩😍🥰😘😗😙😚☺️😌😇🤗🫡🫠🙃😉😀😃🐶🐕🐷🐽🐮🐸🐵🙈🙉🙊🐱🐯🦁🐻🐼🐰🦊🐔🐧🐟🐠🐳🐲👍👎👌🤌🤏✌️🤞🫰🤟🤘🤙👋🫡✊👊🤛🤜👏🙌🫶👐🤲🤝🙏💪🦾☝️👆👇👈👉🖕✍️💅🤳👀👁️👄💋🫦❤️🧡💛💚💙💜🖤🤍🩷💔❤️‍🔥💕💞💖💗💘💝💯🔥✨💥💢💦💨💤💫⭐🌟🎉🎊🎈🎁🧧🧨🎆🎇🏮🀄🍉🍻🍺🥂🍷☕🍵🧋🥤🍰🎂🍜🍚🍗🍖🌹🥀🌸🌷💐🍀🌙☀️🌈⚡❄️☔💩👻🤖👽🎃🔪💣💊🚀🏆🥇💰💸📣📢🔔🆗🆒🆙🉐🈵✅❌⭕❓❗️‼️⁉️➕🈶6️⃣6️⃣6️⃣'],
+
+  ['combos','💞','Popular combos', ["🙏🙏🙏", "👍👍👍", "😂😂😂", "🤣🤣🤣", "😭😭😭", "😅😅", "🤦‍♀️🤦‍♂️", "🙄🙄", "😏😏", "🥺👉👈", "👉👈", "😂👍", "👍😊", "🙏😊", "😘😘", "❤️❤️❤️", "💕💕", "🌹🌹🌹", "🍉🍉", "🍉🧐", "🐶👍", "🐶🐶", "🐮🍺", "🍻🍻", "🎉🎉🎉", "🧧🧧🧧", "💰💰💰", "💪💪💪", "🔥🔥🔥", "💯💯", "✨✨✨", "👏👏👏", "😴💤", "😪💤", "🤗🤗", "🫶🫶", "😱😱", "😡😡", "🤬💢", "💔💔", "🥳🎉", "🎂🎉", "☕📚", "📚✍️", "🛌💤", "🐟🐟", "🚀🚀", "🌙😴", "☀️😊", "🤝🤝", "6️⃣6️⃣6️⃣", "🆗👌", "🙈🙈", "🤔🤔", "😎👍", "🌚🌝", "😇🙏", "🍜😋", "🧋😋", "🏃💨"]],
+  ['kaomoji','(^_^)','颜文字 Kaomoji', ["(￣▽￣)~*", "╮(╯▽╰)╭", "¯\\_(ツ)_/¯", "(๑•̀ㅂ•́)و✧", "ヾ(≧▽≦*)o", "(◍•ᴗ•◍)❤", "o(╥﹏╥)o", "┭┮﹏┭┮", "(ಥ_ಥ)", "(｡･ω･｡)", "(*/ω＼*)", "╰(*°▽°*)╯", "(っ °Д °;)っ", "(╯°□°）╯︵ ┻━┻", "┬─┬ノ( º _ ºノ)", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "(づ｡◕‿‿◕｡)づ", "ʕ•ᴥ•ʔ", "(=^･ω･^=)", "(≧∇≦)/", "(＾▽＾)", "(•̀ᴗ•́)و", "(´；ω；`)", "(T_T)", "(⊙_⊙)", "(°ロ°) !", "(；′⌒`)", "(¬_¬)", "(눈_눈)", "( •̀ω•́ )✧", "(✿◠‿◠)", "(๑˃ᴗ˂)ﻭ", "(〃￣︶￣)人(￣︶￣〃)", "(｡♥‿♥｡)", "(灬ºωº灬)", "ε=ε=ε=┏(゜ロ゜;)┛", "(ง •̀_•́)ง", "(￣﹃￣)", "(￣o￣) . z Z", "(～﹃～)~zZ", "Σ(っ °Д °;)っ", "(⊙ˍ⊙)", "(*￣3￣)╭", "(°∀°)ﾉ", "٩(๑❛ᴗ❛๑)۶", "(ˉ▽ˉ；)...", "(⓿_⓿)", "( ﹁ ﹁ ) ~→", "(o゜▽゜)o☆", "ヽ(✿ﾟ▽ﾟ)ノ", "(✪ω✪)", "(☆▽☆)", "(っ´▽`)っ", "(*^▽^*)", "(*￣▽￣*)ブ", "ಠ_ಠ", "(｀へ´)", "(╬▔皿▔)╯", "(→_→)", "(←_←)", "(:3」∠)_", "_(:з」∠)_", "(o_ _)ﾉ彡☆", "( ˘ω˘ )ｽﾔｧ…", "(｡>﹏<｡)", "QAQ", "QwQ", "TAT", "orz", "OTZ", "233333"]],
+  ['tones','👍🏽','Gestures with skin tones', ["👍🏻", "👍🏼", "👍🏽", "👍🏾", "👍🏿", "👎🏻", "👎🏼", "👎🏽", "👎🏾", "👎🏿", "👌🏻", "👌🏼", "👌🏽", "👌🏾", "👌🏿", "🤌🏻", "🤌🏼", "🤌🏽", "🤌🏾", "🤌🏿", "🤏🏻", "🤏🏼", "🤏🏽", "🤏🏾", "🤏🏿", "✌🏻", "✌🏼", "✌🏽", "✌🏾", "✌🏿", "🤞🏻", "🤞🏼", "🤞🏽", "🤞🏾", "🤞🏿", "🫰🏻", "🫰🏼", "🫰🏽", "🫰🏾", "🫰🏿", "🤟🏻", "🤟🏼", "🤟🏽", "🤟🏾", "🤟🏿", "🤘🏻", "🤘🏼", "🤘🏽", "🤘🏾", "🤘🏿", "🤙🏻", "🤙🏼", "🤙🏽", "🤙🏾", "🤙🏿", "👋🏻", "👋🏼", "👋🏽", "👋🏾", "👋🏿", "🤚🏻", "🤚🏼", "🤚🏽", "🤚🏾", "🤚🏿", "🖐🏻", "🖐🏼", "🖐🏽", "🖐🏾", "🖐🏿", "✋🏻", "✋🏼", "✋🏽", "✋🏾", "✋🏿", "🖖🏻", "🖖🏼", "🖖🏽", "🖖🏾", "🖖🏿", "👈🏻", "👈🏼", "👈🏽", "👈🏾", "👈🏿", "👉🏻", "👉🏼", "👉🏽", "👉🏾", "👉🏿", "👆🏻", "👆🏼", "👆🏽", "👆🏾", "👆🏿", "👇🏻", "👇🏼", "👇🏽", "👇🏾", "👇🏿", "☝🏻", "☝🏼", "☝🏽", "☝🏾", "☝🏿", "🫵🏻", "🫵🏼", "🫵🏽", "🫵🏾", "🫵🏿", "✊🏻", "✊🏼", "✊🏽", "✊🏾", "✊🏿", "👊🏻", "👊🏼", "👊🏽", "👊🏾", "👊🏿", "🤛🏻", "🤛🏼", "🤛🏽", "🤛🏾", "🤛🏿", "🤜🏻", "🤜🏼", "🤜🏽", "🤜🏾", "🤜🏿", "👏🏻", "👏🏼", "👏🏽", "👏🏾", "👏🏿", "🙌🏻", "🙌🏼", "🙌🏽", "🙌🏾", "🙌🏿", "🫶🏻", "🫶🏼", "🫶🏽", "🫶🏾", "🫶🏿", "👐🏻", "👐🏼", "👐🏽", "👐🏾", "👐🏿", "🤲🏻", "🤲🏼", "🤲🏽", "🤲🏾", "🤲🏿", "🙏🏻", "🙏🏼", "🙏🏽", "🙏🏾", "🙏🏿", "✍🏻", "✍🏼", "✍🏽", "✍🏾", "✍🏿", "💪🏻", "💪🏼", "💪🏽", "💪🏾", "💪🏿", "🤳🏻", "🤳🏼", "🤳🏽", "🤳🏾", "🤳🏿", "💅🏻", "💅🏼", "💅🏽", "💅🏾", "💅🏿", "🤝🏻", "🤝🏼", "🤝🏽", "🤝🏾", "🤝🏿"]],
+  ['newest','🆕','Newest emoji','🫨🩷🩵🩶🪿🫎🪼🪽🫏🪻🫚🫛🪭🪮🪇🪈🐦‍⬛🙂‍↔️🙂‍↕️🐦‍🔥🍋‍🟩🍄‍🟫⛓️‍💥🫠🫢🫣🫡🫥🫤🥹🫱🫲🫳🫴🫵🫶🫦🫧🪸🪷🫙🫗🛝🛞🛟🪬🪩🪫🩼🩻🫘🫖🫓🫔🫕🫒🫑🫐🪴🪵🪨🪶🪲🪳🪰🪱🦭🦬🦣🦤🦫🐻‍❄️🐈‍⬛🧋🫂🥷🧌'],
+  ['smileys','😀','Smileys','😀😃😄😁😆😅🤣😂🙂🙃🫠😉😊😇🥰😍🤩😘😗☺️😚😙🥲😋😛😜🤪😝🤑🤗🤭🫢🫣🤫🤔🫡🤐🤨😐😑😶🫥😶‍🌫️😏😒🙄😬😮‍💨🤥😌😔😪🤤😴😷🤒🤕🤢🤮🤧🥵🥶🥴😵😵‍💫🤯🤠🥳🥸😎🤓🧐😕🫤😟🙁☹️😮😯😲😳🥺🥹😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀☠️💩🤡👹👺👻👽👾🤖😺😸😹😻😼😽🙀😿😾🙈🙉🙊'],
+  ['people','👋','People & gestures','👋🤚🖐️✋🖖🫱🫲🫳🫴👌🤌🤏✌️🤞🫰🤟🤘🤙👈👉👆🖕👇☝️🫵👍👎✊👊🤛🤜👏🙌🫶👐🤲🤝🙏✍️💅🤳💪🦾🦵🦶👂🦻👃🧠🫀🫁🦷🦴👀👁️👅👄🫦👶🧒👦👧🧑👱👨🧔👩🧓👴👵🙍🙎🙅🙆💁🙋🧏🙇🤦🤷🧑‍🎓👨‍🎓👩‍🎓🧑‍🏫🧑‍💻👨‍💻👩‍💻🧑‍🎤🧑‍🍳🧑‍🔬🧑‍🎨🧑‍🚀🦸🦹🧙🧚🧛🧜🧝🧞🧟💆💇🚶🧍🧎🏃💃🕺👯🧖🧗🤸🏋️🚴🧘🛀🛌👭👫👬💏💑👪🗣️👤👥'],
+  ['hearts','❤️','Hearts & love','❤️🧡💛💚💙🩵💜🤎🖤🩶🤍🩷❤️‍🔥❤️‍🩹💔❣️💕💞💓💗💖💘💝💟♥️😍🥰😘💋💌💐🌹🌷🌸💍💎🫶🤟💑💏'],
+  ['animals','🐶','Animals & nature','🐶🐱🐭🐹🐰🦊🐻🐼🐻‍❄️🐨🐯🦁🐮🐷🐽🐸🐵🙈🐔🐧🐦🐤🐣🐥🦆🦅🦉🦇🐺🐗🐴🦄🐝🪱🐛🦋🐌🐞🐜🪰🪲🪳🦟🦗🕷️🦂🐢🐍🦎🦖🦕🐙🦑🦐🦞🦀🐡🐠🐟🐬🐳🐋🦈🦭🐊🐅🐆🦓🦍🦧🦣🐘🦛🦏🐪🐫🦒🦘🦬🐃🐂🐄🐎🐖🐏🐑🦙🐐🦌🐕🐩🦮🐕‍🦺🐈🐈‍⬛🪶🐓🦃🦤🦚🦜🦢🦩🕊️🐇🦝🦨🦡🦫🦦🦥🐁🐀🐿️🦔🐾🐉🐲🌵🎄🌲🌳🌴🪵🌱🌿☘️🍀🎍🪴🎋🍃🍂🍁🍄🐚🪨🌾💐🌷🌹🥀🌺🌸🌼🌻🌞🌝🌛🌜🌚🌕🌖🌗🌘🌑🌒🌓🌔🌙🌎🌍🌏🪐💫⭐🌟✨⚡☄️💥🔥🌪️🌈☀️🌤️⛅🌥️☁️🌦️🌧️⛈️🌩️🌨️❄️☃️⛄🌬️💨💧💦🫧☔☂️🌊🌫️'],
+  ['food','🍔','Food & drink','🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍈🍒🍑🥭🍍🥥🥝🍅🍆🥑🥦🥬🥒🌶️🫑🌽🥕🫒🧄🧅🥔🍠🥐🥯🍞🥖🥨🧀🥚🍳🧈🥞🧇🥓🥩🍗🍖🦴🌭🍔🍟🍕🫓🥪🥙🧆🌮🌯🫔🥗🥘🫕🥫🍝🍜🍲🍛🍣🍱🥟🦪🍤🍙🍚🍘🍥🥠🥮🍢🍡🍧🍨🍦🥧🧁🍰🎂🍮🍭🍬🍫🍿🍩🍪🌰🥜🫘🍯🥛🍼🫖☕🍵🧃🥤🧋🍶🍺🍻🥂🍷🥃🍸🍹🧉🍾🧊🥄🍴🍽️🥣🥡🥢🧂'],
+  ['activity','⚽','Activities','⚽🏀🏈⚾🥎🎾🏐🏉🥏🎱🪀🏓🏸🏒🏑🥍🏏🪃🥅⛳🪁🏹🎣🤿🥊🥋🎽🛹🛼🛷⛸️🥌🎿⛷️🏂🪂🏋️🤼🤸⛹️🤺🤾🏌️🏇🧘🏄🏊🤽🚣🧗🚵🚴🏆🥇🥈🥉🏅🎖️🏵️🎗️🎫🎟️🎪🤹🎭🩰🎨🎬🎤🎧🎼🎹🥁🪘🎷🎺🪗🎸🪕🎻🎲♟️🎯🎳🎮🎰🧩🎉🎊🎈🎁🎀🪅🪩🎆🎇🧨'],
+  ['travel','🚗','Travel & places','🚗🚕🚙🚌🚎🏎️🚓🚑🚒🚐🛻🚚🚛🚜🦯🦽🦼🛴🚲🛵🏍️🛺🚨🚔🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉✈️🛫🛬🛩️💺🛰️🚀🛸🚁🛶⛵🚤🛥️🛳️⛴️🚢⚓🪝⛽🚧🚦🚥🚏🗺️🗿🗽🗼🏰🏯🏟️🎡🎢🎠⛲⛱️🏖️🏝️🏜️🌋⛰️🏔️🗻🏕️⛺🛖🏠🏡🏘️🏚️🏗️🏭🏢🏬🏣🏤🏥🏦🏨🏪🏫🏩💒🏛️⛪🕌🕍🛕🕋⛩️🛤️🛣️🗾🎑🏞️🌅🌄🌠🎇🎆🌇🌆🏙️🌃🌌🌉🌁'],
+  ['objects','💡','Objects','⌚📱📲💻⌨️🖥️🖨️🖱️🕹️💽💾💿📀📼📷📸📹🎥📽️🎞️📞☎️📟📠📺📻🎙️🎚️🎛️🧭⏱️⏲️⏰🕰️⌛⏳📡🔋🪫🔌💡🔦🕯️🧯🛢️💸💵💴💶💷🪙💰💳💎⚖️🪜🧰🪛🔧🔨⚒️🛠️⛏️🪚🔩⚙️🧱⛓️🧲🔫💣🧨🪓🔪🗡️⚔️🛡️🚬⚰️🪦⚱️🏺🔮📿🧿🪬💈⚗️🔭🔬🕳️🩹🩺🩻💊💉🩸🧬🦠🧫🧪🌡️🧹🪠🧺🧻🚽🚰🚿🛁🛀🧼🪥🪒🧽🪣🧴🛎️🔑🗝️🚪🪑🛋️🛏️🛌🧸🪆🖼️🪞🪟🛍️🛒🎁🎈🎏🎀🪄🪅🎊🎉🎎🏮🎐🧧✉️📩📨📧💌📥📤📦🏷️🪧📪📫📬📭📮📯📜📃📄📑🧾📊📈📉🗒️🗓️📆📅🗑️📇🗃️🗳️🗄️📋📁📂🗂️🗞️📰📓📔📒📕📗📘📙📚📖🔖🧷🔗📎🖇️📐📏🧮📌📍✂️🖊️🖋️✒️🖌️🖍️📝✏️🔍🔎🔏🔐🔒🔓'],
+  ['symbols','💯','Symbols','💯🔥✨⭐🌟💫💥💢💦💨🕳️💬👁️‍🗨️🗨️🗯️💭💤✅☑️✔️❌❎➕➖➗✖️🟰♾️‼️⁉️❓❔❕❗〰️💱💲⚕️♻️⚜️🔱📛🔰⭕✳️❇️🔆🔅〽️⚠️🚸⛔🚫🚳🚭🚯🚱🚷📵🔞☢️☣️⬆️↗️➡️↘️⬇️↙️⬅️↖️↕️↔️↩️↪️⤴️⤵️🔃🔄🔙🔚🔛🔜🔝🛐⚛️🕉️✡️☸️☯️✝️☦️☪️☮️🕎🔯♈♉♊♋♌♍♎♏♐♑♒♓⛎🔀🔁🔂▶️⏩⏭️⏯️◀️⏪⏮️🔼⏫🔽⏬⏸️⏹️⏺️⏏️🎦🔇🔈🔉🔊📢📣🔔🔕🎵🎶🆗🆒🆕🆓🆙🆚🆘🆖🅰️🅱️🆎🅾️🆑ℹ️🅿️🈁🈂️🈷️🈶🈯🉐🈹🈚🈲🉑🈸🈴🈳㊗️㊙️🈺🈵🔴🟠🟡🟢🔵🟣🟤⚫⚪🟥🟧🟨🟩🟦🟪🟫⬛⬜◼️◻️◾◽▪️▫️🔶🔷🔸🔹🔺🔻💠🔘🔳🔲0️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣🔟#️⃣*️⃣'],
+  ['flags','🏳️','Flags','🏁🚩🎌🏴🏳️🏳️‍🌈🏳️‍⚧️🏴‍☠️🇨🇳🇭🇰🇲🇴🇹🇼🇺🇸🇨🇦🇲🇽🇬🇧🇫🇷🇩🇪🇮🇹🇪🇸🇵🇹🇳🇱🇧🇪🇨🇭🇦🇹🇸🇪🇳🇴🇩🇰🇫🇮🇮🇪🇵🇱🇨🇿🇬🇷🇹🇷🇷🇺🇺🇦🇯🇵🇰🇷🇰🇵🇸🇬🇲🇾🇹🇭🇻🇳🇵🇭🇮🇩🇮🇳🇵🇰🇧🇩🇱🇰🇳🇵🇲🇲🇰🇭🇱🇦🇦🇺🇳🇿🇧🇷🇦🇷🇨🇱🇨🇴🇵🇪🇻🇪🇨🇺🇯🇲🇪🇬🇿🇦🇳🇬🇰🇪🇪🇹🇲🇦🇸🇦🇦🇪🇮🇱🇮🇷🇮🇶🇶🇦']
+];
+// WeChat-style text codes (Chinese and English) -> closest standard emoji
+const WECHAT_CODES = {
+  '微笑':'🙂','Smile':'🙂','撇嘴':'😕','Grimace':'😕','色':'😍','Drool':'😍','发呆':'😳','Scowl':'😳','得意':'😎','CoolGuy':'😎','流泪':'😭','Sob':'😭','害羞':'😊','Shy':'😊','闭嘴':'🤐','Silent':'🤐',
+  '睡':'😴','Sleep':'😴','大哭':'😭','Cry':'😭','尴尬':'😅','Awkward':'😅','发怒':'😡','Angry':'😡','调皮':'😜','Tongue':'😜','呲牙':'😁','Grin':'😁','惊讶':'😲','Surprise':'😲','难过':'😞','Frown':'😞',
+  '囧':'😰','Blush':'😰','抓狂':'😫','Scream':'😫','吐':'🤮','Puke':'🤮','偷笑':'🤭','Chuckle':'🤭','愉快':'😊','Joyful':'😊','白眼':'🙄','Slight':'🙄','傲慢':'😤','Smug':'😤','困':'😪','Drowsy':'😪',
+  '惊恐':'😱','Panic':'😱','流汗':'😓','Sweat':'😓','憨笑':'😄','Laugh':'😄','悠闲':'😌','Commando':'😌','奋斗':'💪','Determined':'💪','咒骂':'🤬','Scold':'🤬','疑问':'❓','Shocked':'❓','嘘':'🤫','Shhh':'🤫',
+  '晕':'😵‍💫','Dizzy':'😵‍💫','衰':'😞','Toasted':'😞','骷髅':'💀','Skull':'💀','敲打':'🔨','Hammer':'🔨','再见':'👋','Wave':'👋','擦汗':'😓','Speechless':'😓','抠鼻':'🤧','NosePick':'🤧','鼓掌':'👏','Clap':'👏',
+  '坏笑':'😏','Trick':'😏','右哼哼':'😤','Bah':'😤','鄙视':'😒','Lookdown':'😒','委屈':'🥺','Wronged':'🥺','快哭了':'🥺','Puling':'🥺','阴险':'😈','Sly':'😈','亲亲':'😘','Kiss':'😘','可怜':'🥺','Whimper':'🥺',
+  '笑脸':'😄','Happy':'😄','生病':'😷','Sick':'😷','脸红':'☺️','Flushed':'☺️','破涕为笑':'😂','Lol':'😂','恐惧':'😨','Terror':'😨','失望':'😞','LetDown':'😞','无语':'😑','Duh':'😑',
+  '嘿哈':'🤪','Hey':'🤪','捂脸':'🤦','Facepalm':'🤦','奸笑':'😏','Smirk':'😏','机智':'🤓','Smart':'🤓','皱眉':'😟','Concerned':'😟','耶':'✌️','Yeah!':'✌️','吃瓜':'🍉','Onlooker':'🍉','加油':'💪','GoForIt':'💪',
+  '汗':'😓','Sweats':'😓','天啊':'😱','OMG':'😱','Emm':'🤔','社会社会':'🤝','Respect':'🤝','旺柴':'🐶','Doge':'🐶','好的':'👌','NoProb':'👌','打脸':'🤕','MyBad':'🤕','哇':'🤩','Wow':'🤩',
+  '翻白眼':'🙄','Boring':'🙄','666':'6️⃣6️⃣6️⃣','让我看看':'👀','LetMeSee':'👀','叹气':'😮‍💨','Sigh':'😮‍💨','苦涩':'😖','Hurt':'😖','裂开':'💔','Broken':'💔',
+  '嘴唇':'💋','Lips':'💋','爱心':'❤️','Heart':'❤️','心碎':'💔','BrokenHeart':'💔','拥抱':'🤗','Hug':'🤗','强':'👍','ThumbsUp':'👍','弱':'👎','ThumbsDown':'👎','握手':'🤝','Shake':'🤝','胜利':'✌️','Peace':'✌️',
+  '抱拳':'🙏','Fight':'🙏','勾引':'👉','Beckon':'👉','拳头':'👊','Fist':'👊','OK':'👌','合十':'🙏','Worship':'🙏','啤酒':'🍺','Beer':'🍺','咖啡':'☕','Coffee':'☕','蛋糕':'🎂','Cake':'🎂','玫瑰':'🌹','Rose':'🌹',
+  '凋谢':'🥀','Wilt':'🥀','菜刀':'🔪','Cleaver':'🔪','炸弹':'💣','Bomb':'💣','便便':'💩','Poop':'💩','月亮':'🌙','Moon':'🌙','太阳':'☀️','Sun':'☀️','庆祝':'🎉','Party':'🎉','礼物':'🎁','Gift':'🎁',
+  '红包':'🧧','Packet':'🧧','發':'🀄','Rich':'🀄','福':'🧧','Blessing':'🧧','烟花':'🎆','Fireworks':'🎆','爆竹':'🧨','Firecracker':'🧨','猪头':'🐷','Pig':'🐷','狗头':'🐶','大笑':'😆','哈哈':'😆','哈哈哈':'🤣','呜呜':'😭','好耶':'🥳','点赞':'👍','比心':'🫶','爱你':'🥰','晚安':'🌙','早安':'☀️','干杯':'🍻','奶茶':'🧋','摸鱼':'🐟','躺平':'🛌','摆烂':'🫠','无奈':'🤷','害怕':'😨','生气':'😠','开心':'😄','难受':'😣','冲':'🚀','牛':'🐮','绝绝子':'💯','yyds':'🐐','芜湖':'🥳','打call':'📣','求求':'🥺','乖':'😇','酷':'😎','呆':'😐','累':'😩','饿':'🤤','困了':'😪','加班':'💻','学习':'📚','考试':'📝','冲鸭':'🦆','抱抱':'🤗','么么哒':'😘','笑哭':'😂','流口水':'🤤','鬼脸':'😜','思考':'🤔','惊吓':'😱','头秃':'👨‍🦲','emo':'😶‍🌫️','Facepalm2':'🤦‍♂️','Thanks':'🙏','谢谢':'🙏','收到':'👌','辛苦了':'🙏','厉害':'👍','棒':'👍','耶耶':'✌️','跳跳':'💃','Waddle':'💃','发抖':'🥶','Tremble':'🥶','转圈':'🌀','Twirl':'🌀'
+};
+const wechatize = t => String(t).replace(/\[([^\[\]]{1,14})\]/g, (m, k) => WECHAT_CODES[k] || WECHAT_CODES[k.charAt(0).toUpperCase()+k.slice(1)] || m);
+const seg = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter(undefined, {granularity:'grapheme'}) : null;
+const splitEmoji = str => Array.isArray(str) ? str : seg ? [...seg.segment(str)].map(x => x.segment).filter(x => x.trim()) : Array.from(str);
+const onlyEmoji = t => { const s = t.replace(/\s/g,''); if(!s || s.length > 40) return false; return /^(\p{Extended_Pictographic}|\p{Emoji_Component}|️|‍|⃣|[0-9#*])+$/u.test(s) && /\p{Extended_Pictographic}|⃣|\p{Regional_Indicator}/u.test(s); };
+function recentEmoji(){ return store.json('recentEmoji', []); }
+function pushRecentEmoji(e){ const r = recentEmoji().filter(x => x !== e); r.unshift(e); store.set('recentEmoji', r.slice(0, 40)); }
+let emojiTab = 'wechat';
+function renderEmojiPicker(host, input){
+  const tabs = [['recent','🕘','Recent', recentEmoji()]].concat(EMOJI_SETS);
+  if(emojiTab === 'recent' && !recentEmoji().length) emojiTab = 'wechat';
+  const cur = tabs.find(t => t[0] === emojiTab) || tabs[1];
+  const list = [...new Set(splitEmoji(cur[3]))];
+  host.innerHTML = '<div class="emo-tabs">'+tabs.map(t => '<button type="button" class="'+(t[0] === cur[0] ? 'on' : '')+'" data-t="'+t[0]+'" title="'+t[2]+'"'+(t[0] === 'recent' && !recentEmoji().length ? ' disabled' : '')+'>'+t[1]+'</button>').join('')+'</div>'+
+    '<div class="emo-title">'+cur[2]+(cur[0] === 'wechat' ? ' <span class="muted">· tip: type codes like [微笑] [捂脸] [Doge]</span>' : '')+'</div>'+
+    '<div class="emo-grid'+(cur[0] === 'kaomoji' || cur[0] === 'combos' ? ' wide' : '')+'">'+list.map(e => '<button type="button" data-e="'+esc(e)+'" title="'+esc(e)+'">'+esc(e)+'</button>').join('')+'</div>';
+  host.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); emojiTab = b.dataset.t; renderEmojiPicker(host, input); }));
+  host.querySelectorAll('[data-e]').forEach(b => b.addEventListener('click', ev => {
+    ev.stopPropagation(); const e = b.dataset.e; const s = input.selectionStart ?? input.value.length, en = input.selectionEnd ?? input.value.length;
+    input.value = input.value.slice(0, s) + e + input.value.slice(en); input.focus(); const p = s + e.length; input.setSelectionRange(p, p); pushRecentEmoji(e);
+  }));
+}
+
+/* ================= Group chat ================= */
+const chats = []; const seenChat = new Set(); let unread = 0, chatOpen = true; // chat is always open when Tunnel starts
+const NAME_COLORS = ['#0a84ff','#ff9500','#af52de','#28a745','#ff2d55','#5e5ce6','#1fa4bf','#c7802a'];
+const nameColor = n => { let h = 0; for(const ch of String(n)) h = (h*31 + ch.charCodeAt(0)) >>> 0; return NAME_COLORS[h % NAME_COLORS.length]; };
+const UNSEND_MS = 2 * 60000, EDIT_MS = 15 * 60000;
+const QUICK_REACTS = ['👍','❤️','😂','😮','😢','🎉','🙏','💯'];
+let pinnedId = '', replyTo = null, editingId = '', sysN = 0, newWhileUp = 0, quietMissed = 0, wasQuiet = false, lastGroupEnd = 0;
+const typers = new Map(); // peer id -> {name, until}
+const newId = () => myId + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,6);
+const chatById = id => chats.find(c => c.id === id);
+const isQuiet = () => false;
+
+function addChat(c, quiet){
+  if(!c.text && !c.file && !c.poll && c.kind !== 'sys') return;
+  c.id = String(c.id || newId()); if(seenChat.has(c.id)) return; seenChat.add(c.id);
+  c.at = Number(c.at) || Date.now(); c.reacts = c.reacts || {}; if(c.poll) c.votes = c.votes || {};
+  chats.push(c); chats.sort((a,b) => a.at - b.at); if(chats.length > 400) chats.shift();
+  if(quiet) return;
+  renderChatLog();
+  if(c.mine || c.kind === 'sys') return;
+  if(isAway() && !newLineId){ newLineId = c.id; newLineSeen = false; renderChatLog(); }
+  const mention = mentionsMe(c.text);
+  if(isQuiet()){ quietMissed++; }
+  else {
+    if(mention){ mentionSound(); toast(c.who + ' mentioned you'); } else popSound();
+    if(!chatOpen){ unread++; for(const id of ['chatBadge','chatMiniBadge']){ const b = $('#'+id); b.hidden = false; b.textContent = unread; } }
+  }
+  const log = $('#chatLog'); if(log.scrollHeight - log.scrollTop - log.clientHeight > 60){ newWhileUp++; const p = $('#newPill'); p.hidden = false; p.textContent = '↓ ' + newWhileUp + ' new message' + (newWhileUp > 1 ? 's' : ''); }
+}
+function addSys(text){ addChat({id: 'sys-' + (++sysN) + '-' + Date.now(), kind:'sys', text, at: Date.now()}); }
+function sendChat(text){
+  text = wechatize(String(text).trim()).slice(0, 4000); if(!text) return;
+  if(editingId){ editMessage(editingId, text); return; }
+  const c = {id: newId(), from: myId, who: me, text, at: Date.now(), mine: true};
+  if(replyTo){ c.reply = replyTo; setReply(null); }
+  if(newLineId){ newLineId = ''; newLineSeen = false; }
+  broadcast({t:'chat', id: c.id, text, at: c.at, reply: c.reply});
+  addChat(c);
+}
+function receiveChat(m, d){
+  const c = {id: d.id, from: m.id, who: m.name, text: wechatize(String(d.text||'').slice(0,4000)), at: d.at};
+  if(d.reply && d.reply.id) c.reply = {id: String(d.reply.id), who: String(d.reply.who||'').slice(0,40), text: String(d.reply.text||'').slice(0,140)};
+  if(d.kind === 'poll' && d.poll){ c.text = ''; c.poll = {q: String(d.poll.q||'').slice(0,200), opts: (d.poll.opts||[]).slice(0,6).map(o => String(o).slice(0,80))}; }
+  addChat(c);
+}
+/* edit / unsend */
+function editMessage(id, text){
+  const c = chatById(id); setEditing(null);
+  if(!c || !c.mine || Date.now() - c.at > EDIT_MS){ toast('Messages can only be edited for 15 minutes.'); return; }
+  c.text = text; c.edited = true; broadcast({t:'cedit', id, text}); renderChatLog();
+}
+function unsend(id){
+  const c = chatById(id); if(!c || !c.mine) return;
+  if(Date.now() - c.at > UNSEND_MS){ toast('Messages can only be unsent within 2 minutes.'); return; }
+  c.deleted = true; c.text = ''; c.poll = null; broadcast({t:'cdel', id}); if(pinnedId === id) setPin2('', true); renderChatLog();
+}
+/* reactions */
+function toggleReact(id, e, key = myId, name = me, on){
+  const c = chatById(id); if(!c || c.kind === 'sys' || c.deleted) return;
+  const list = c.reacts[e] = c.reacts[e] || [];
+  const i = list.findIndex(r => r.k === key);
+  const want = on === undefined ? i < 0 : on;
+  if(want && i < 0) list.push({k: key, n: name}); else if(!want && i >= 0) list.splice(i, 1);
+  if(!list.length) delete c.reacts[e];
+  if(key === myId) broadcast({t:'creact', id, e, on: want});
+  renderChatLog();
+}
+/* pin */
+function setPin2(id, local){
+  pinnedId = id || ''; if(!local) broadcast({t:'cpin', id: pinnedId});
+  const bar = $('#pinBar'), c = pinnedId && chatById(pinnedId);
+  if(!c){ bar.hidden = true; pinnedId = ''; return; }
+  bar.hidden = false;
+  bar.querySelector('.ptx').innerHTML = '<b>' + esc(c.mine ? me : c.who) + '</b> ' + esc(c.poll ? '📊 ' + c.poll.q : c.file ? '📎 ' + c.file.name : c.text);
+}
+/* polls */
+function votePoll(id, opt, key = myId){
+  const c = chatById(id); if(!c || !c.poll) return;
+  if(opt < 0 || c.votes[key] === opt) delete c.votes[key]; else c.votes[key] = opt;
+  if(key === myId) broadcast({t:'pvote', id, opt: c.votes[key] === undefined ? -1 : opt});
+  renderChatLog();
+}
+function createPoll(q, opts){
+  const c = {id: newId(), from: myId, who: me, text: '', poll: {q, opts}, at: Date.now(), mine: true};
+  broadcast({t:'chat', id: c.id, at: c.at, kind:'poll', poll: c.poll});
+  addChat(c);
+}
+/* pat-pat (拍一拍) */
+function pat(targetId, targetName){
+  broadcast({t:'pat', to: targetId, toName: targetName});
+  addSys(targetId === myId ? 'You patted yourself 👋' : 'You patted ' + targetName + ' 👋');
+  const tile = targetId === myId ? selfTile : (members.get(targetId) || {}).tile; shakeTile(tile);
+}
+function onPat(m, d){
+  if(d.to === myId){ addSys(m.name + ' patted you 👋'); shakeTile(selfTile); if(!isQuiet()) mentionSound(); toast(m.name + ' patted you 👋'); }
+  else if(d.to === m.id){ addSys(m.name + ' patted themself 👋'); shakeTile(m.tile); }
+  else { const t = members.get(d.to); addSys(m.name + ' patted ' + (t ? t.name : String(d.toName||'someone').slice(0,40)) + ' 👋'); if(t) shakeTile(t.tile); }
+}
+function shakeTile(t){ if(!t) return; t.classList.remove('patted'); void t.offsetWidth; t.classList.add('patted'); }
+setInterval(refreshActs, 20000);
+/* sounds */
+function blip(freqs, vol = 0.12){
+  if(!settings.msgSound || !audioCtx) return;
+  freqs.forEach((f, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+    const t0 = audioCtx.currentTime + i * 0.11; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16); o.start(t0); o.stop(t0 + 0.18); });
+}
+const popSound = () => blip([740], 0.08);
+const mentionSound = () => blip([660, 990], 0.14);
+/* mentions */
+function knownNames(){ const s = new Set([me]); for(const m of members.values()) s.add(m.name); for(const c of chats) if(c.who) s.add(c.who); return [...s].filter(Boolean).sort((a,b) => b.length - a.length); }
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function mentionsMe(text){ if(!text) return false; const t = text.toLowerCase(); return t.includes('@everyone') || t.includes('@' + me.toLowerCase()); }
+function richText(text){
+  // Discord-style formatting: ```code block```, `code`, ||spoiler||, **bold**, *italic*, ~~strike~~, plus @mentions and links.
+  const blocks = [], inl = [];
+  let src = String(text).replace(/```(?:[a-zA-Z0-9+#.-]*\n)?([\s\S]*?)```/g, (_, code) => { blocks.push(code.replace(/^\n+|\n+$/g, '')); return '\u0000B' + (blocks.length - 1) + '\u0000'; });
+  src = src.replace(/`([^`\n]+)`/g, (_, c) => { inl.push(c); return '\u0000I' + (inl.length - 1) + '\u0000'; });
+  let h = esc(src);
+  h = h.replace(/\|\|([\s\S]+?)\|\|/g, '<span class="spoiler" title="Click to reveal">$1</span>');
+  h = h.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+  h = h.replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?![\w*])/g, '$1<em>$2</em>');
+  h = h.replace(/~~([^~\n]+?)~~/g, '<s>$1</s>');
+  const names = knownNames().map(n => reEsc(esc(n))); names.push('everyone');
+  h = h.replace(new RegExp('@(' + names.join('|') + ')', 'gi'), (all, n) => '<span class="at' + (n.toLowerCase() === me.toLowerCase() || n.toLowerCase() === 'everyone' ? ' me' : '') + '">@' + n + '</span>');
+  h = h.replace(/\bhttps?:\/\/[^\s<\u0000]+/g, u => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>');
+  h = h.replace(/\u0000I(\d+)\u0000/g, (_, i) => '<code>' + esc(inl[i]) + '</code>');
+  h = h.replace(/\n?\u0000B(\d+)\u0000\n?/g, (_, i) => '<div class="cb"><button class="cbcopy" type="button">Copy</button><pre>' + esc(blocks[i]) + '</pre></div>');
+  return h;
+}
+function refreshActs(){ renderChatLog(); }
+let vAudio = null, vUrl = '';
+function voiceEls(url){ return [...document.querySelectorAll('.vplay')].filter(b => b.dataset.voice === url); }
+function paintVoice(){
+  for(const b of voiceEls(vUrl)){
+    const dur = Number(b.dataset.dur) || 1, t = vAudio ? vAudio.currentTime : 0, playing = vAudio && !vAudio.paused;
+    b.textContent = playing ? '❚❚' : '▶';
+    const row = b.closest('.vrow'); row.querySelector('.vbar i').style.width = Math.min(100, t / dur * 100) + '%';
+    const left = Math.max(0, Math.round(playing || t ? t : dur)); row.querySelector('.vdur').textContent = Math.floor(left/60) + ':' + String(left%60).padStart(2,'0');
+  }
+}
+function toggleVoice(url){
+  if(vAudio && vUrl === url){ vAudio.paused ? vAudio.play() : vAudio.pause(); paintVoice(); return; }
+  if(vAudio){ vAudio.pause(); const old = vUrl; vUrl = url; voiceEls(old).forEach(b => { b.textContent = '▶'; b.closest('.vrow').querySelector('.vbar i').style.width = '0'; }); }
+  vUrl = url; vAudio = new Audio(url);
+  vAudio.addEventListener('timeupdate', paintVoice);
+  vAudio.addEventListener('ended', () => { const u = vUrl; vAudio = null; voiceEls(u).forEach(b => { b.textContent = '▶'; const row = b.closest('.vrow'); row.querySelector('.vbar i').style.width = '0'; const d = Number(b.dataset.dur) || 0; row.querySelector('.vdur').textContent = Math.floor(d/60) + ':' + String(d%60).padStart(2,'0'); }); });
+  vAudio.play().catch(() => toast('Could not play this voice message.')); paintVoice();
+}
+// "NEW" divider: marks the first message that arrived while you were away (other app, other tab, or chat minimized).
+let newLineId = '', newLineSeen = false;
+const isAway = () => document.hidden || !document.hasFocus() || !chatOpen;
+window.addEventListener('focus', () => { if(newLineId) newLineSeen = true; });
+const leaveChat = () => { if(newLineId && newLineSeen){ newLineId = ''; newLineSeen = false; renderChatLog(); } };
+window.addEventListener('blur', leaveChat);
+document.addEventListener('visibilitychange', () => { if(document.hidden) leaveChat(); else if(newLineId) newLineSeen = true; });
+/* rendering: keyed, so playing voice clips and videos aren't interrupted when new messages arrive */
+const rendered = new Map(); // id -> {el, html}
+function itemHTML(c, cont){
+  const t = new Date(c.at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  if(c.kind === 'sys') return '<div class="ol sys" data-id="'+esc(c.id)+'">'+esc(c.text)+'</div>';
+  const who = c.mine ? me : c.who;
+  if(c.deleted) return '<div class="ol sys" data-id="'+esc(c.id)+'">'+esc(c.mine ? 'You' : who)+' unsent a message</div>';
+  const age = Date.now() - c.at;
+  const acts = '<div class="acts"><button data-act="react" title="React">☺︎+</button><button data-act="reply" title="Quote reply">↩︎</button><button data-act="pin" title="'+(pinnedId === c.id ? 'Remove announcement' : 'Pin as announcement')+'">📌</button>'+
+    (c.mine && age < EDIT_MS && c.text && !c.file && !c.poll ? '<button data-act="edit" title="Edit">✎</button>' : '')+(c.mine && age < UNSEND_MS ? '<button data-act="unsend" title="Unsend (2 min)">撤回</button>' : '')+'</div>';
+  const quote = c.reply ? '<div class="quote" data-jump="'+esc(c.reply.id)+'"><b>'+esc(c.reply.who)+'</b> '+esc(c.reply.text)+'</div>' : '';
+  let body;
+  if(c.file) body = fileCardHTML(c.file);
+  else if(c.poll) body = pollHTML(c);
+  else body = '<span class="tx">'+richText(c.text)+'</span>';
+  const rs = Object.entries(c.reacts || {});
+  const reacts = rs.length ? '<div class="reacts">'+rs.map(([e, l]) => '<button class="rc'+(l.some(r => r.k === myId) ? ' mine' : '')+'" data-react="'+esc(e)+'" title="'+esc(l.map(r => r.n).join(', '))+'">'+e+' '+l.length+'</button>').join('')+'</div>' : '';
+  const cls = 'ol' + (cont ? ' cont' : '') + (c.mine ? ' me' : '') + (c.file ? ' file' : '') + (c.poll ? ' poll' : '') + (!c.file && !c.poll && onlyEmoji(c.text) ? ' big' : '') + (!c.mine && mentionsMe(c.text) ? ' mention' : '') + (pinnedId === c.id ? ' pinned' : '');
+  return '<div class="'+cls+'" data-id="'+esc(c.id)+'"'+(c.file ? ' data-fid="'+esc(c.id)+'"' : '')+'>'+acts+quote+
+    (cont ? '' : '<b style="color:'+(c.mine ? '#fff' : nameColor(who))+'">'+esc(who)+'</b>')+(c.file || c.poll ? '<time>'+t+'</time>' : '')+body+(c.file || c.poll ? '' : '<time>'+t+(c.edited ? ' · edited' : '')+'</time>')+reacts+'</div>';
+}
+function pollHTML(c){
+  const total = Object.keys(c.votes).length, mineV = c.votes[myId];
+  return '<div class="pollc"><div class="pq">📊 '+esc(c.poll.q)+'</div>'+c.poll.opts.map((o, i) => {
+    const n = Object.values(c.votes).filter(v => v === i).length, pct = total ? Math.round(n / total * 100) : 0;
+    return '<button class="po'+(mineV === i ? ' on' : '')+'" data-vote="'+i+'"><i style="width:'+pct+'%"></i><span>'+esc(o)+'</span><em>'+n+'</em></button>';
+  }).join('')+'<div class="pf">'+total+' vote'+(total === 1 ? '' : 's')+' · tap to vote, tap again to remove</div></div>';
+}
+function renderChatLog(){
+  const log = $('#chatLog'); if(!log) return;
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const hint = $('#chatHint');
+  if(!chats.length){ if(!hint) log.insertAdjacentHTML('beforeend', '<div class="ol hint" id="chatHint"><span class="tx">Group chat · everyone in the room sees this. Type @ to mention someone, hover a message to quote, react or pin it. **bold** *italic* `code` ||spoiler||, Shift+Enter for a new line.</span></div>'); return; }
+  if(hint) hint.remove();
+  const entries = []; let last = null;
+  for(const c of chats){
+    if(c.id === newLineId){ entries.push({id:'__new', html:'<div class="newline"><span>NEW</span></div>'}); last = null; }
+    const author = c.from || c.who;
+    const cont = !!(last && last.kind !== 'sys' && !last.deleted && !c.deleted && c.kind !== 'sys' && (last.from || last.who) === author && c.at - last.at < 5 * 60000 && !c.reply);
+    entries.push({id: c.id, html: itemHTML(c, cont)}); last = c;
+  }
+  const keep = new Set(entries.map(e => e.id));
+  for(const [id, r] of rendered) if(!keep.has(id)){ r.el.remove(); rendered.delete(id); }
+  let prev = null;
+  for(const {id, html} of entries){
+    let r = rendered.get(id);
+    if(!r || r.html !== html){
+      const tmp = document.createElement('div'); tmp.innerHTML = html; const el = tmp.firstChild;
+      if(r){ r.el.replaceWith(el); r.el = el; r.html = html; } else { r = {el, html}; rendered.set(id, r); }
+    }
+    const want = prev ? prev.nextSibling : log.firstChild;
+    if(r.el !== want) log.insertBefore(r.el, want);
+    prev = r.el;
+  }
+  const lastC = chats[chats.length - 1];
+  if(atBottom || lastC.mine){ log.scrollTop = log.scrollHeight; }
+  if(pinnedId) setPin2(pinnedId, true);
+}
+/* reply / edit composer bars */
+function setReply(c){
+  replyTo = c ? {id: c.id, who: c.mine ? me : c.who, text: (c.poll ? '📊 ' + c.poll.q : c.file ? '📎 ' + c.file.name : c.text).slice(0, 140)} : null;
+  if(c) setEditing(null, true);
+  const bar = $('#composeBar'); bar.hidden = !replyTo && !editingId;
+  if(replyTo){ bar.querySelector('.ctx').innerHTML = 'Replying to <b>' + esc(replyTo.who) + '</b> · ' + esc(replyTo.text); $('#chatIn').focus(); }
+}
+function setEditing(id, keepInput){
+  const was = editingId; editingId = id || '';
+  if(id){ replyTo = null; const c = chatById(id); $('#chatIn').value = c ? c.text : ''; $('#chatIn').focus(); }
+  else if(was && !keepInput) $('#chatIn').value = '';
+  const bar = $('#composeBar'); bar.hidden = !replyTo && !editingId;
+  if(editingId) bar.querySelector('.ctx').innerHTML = '<b>Editing your message</b> · Enter saves, Esc cancels';
+  $('#chatSend').textContent = editingId ? 'Save' : 'Send';
+}
+function flashMsg(id){ const r = rendered.get(id); if(!r) return; r.el.scrollIntoView({block:'center', behavior:'smooth'}); r.el.classList.remove('flash'); void r.el.offsetWidth; r.el.classList.add('flash'); }
+
+/* chat-related data messages */
+function onChatData(m, d){
+  if(d.t === 'chat') receiveChat(m, d);
+  else if(d.t === 'cedit'){ const c = chatById(d.id); if(c && c.from === m.id && Date.now() - c.at < EDIT_MS + 60000){ c.text = wechatize(String(d.text||'').slice(0,4000)); c.edited = true; renderChatLog(); } }
+  else if(d.t === 'cdel'){ const c = chatById(d.id); if(c && c.from === m.id && Date.now() - c.at < UNSEND_MS + 60000){ c.deleted = true; c.text = ''; c.poll = null; if(pinnedId === d.id) setPin2('', true); renderChatLog(); } }
+  else if(d.t === 'creact'){ toggleReact(String(d.id), String(d.e||'').slice(0,8), m.id, m.name, !!d.on); }
+  else if(d.t === 'cpin'){ setPin2(String(d.id||''), true); if(d.id){ addSys(m.name + ' pinned a message'); } renderChatLog(); }
+  else if(d.t === 'pvote'){ votePoll(String(d.id), Number(d.opt), m.id); }
+  else if(d.t === 'pat') onPat(m, d);
+}
+function histPayload(){
+  return {t:'hist', pin: pinnedId, items: chats.filter(c => !c.file && c.kind !== 'sys').slice(-80).map(c => ({id: c.id, from: c.from, who: c.mine ? me : c.who, text: c.text, at: c.at, reply: c.reply, poll: c.poll, votes: c.votes, reacts: c.reacts, edited: c.edited, deleted: c.deleted}))};
+}
+function receiveHist(d){
+  (d.items || []).slice(-80).forEach(x => {
+    if(!x || !x.id) return;
+    const have = chatById(String(x.id));
+    if(have){ // merge votes and reactions we may have missed
+      if(x.votes && have.poll) for(const k in x.votes) if(!(k in have.votes)) have.votes[k] = Number(x.votes[k]);
+      if(x.reacts) for(const e in x.reacts){ const l = have.reacts[e] = have.reacts[e] || []; for(const r of x.reacts[e] || []) if(r && !l.some(y => y.k === r.k)) l.push({k: String(r.k), n: String(r.n||'').slice(0,40)}); }
+      return;
+    }
+    const c = {id: String(x.id), from: String(x.from||''), who: String(x.who||'').slice(0,40), text: wechatize(String(x.text||'').slice(0,4000)), at: Number(x.at), edited: !!x.edited, deleted: !!x.deleted};
+    if(c.from === myId) c.mine = true;
+    if(x.reply && x.reply.id) c.reply = {id: String(x.reply.id), who: String(x.reply.who||'').slice(0,40), text: String(x.reply.text||'').slice(0,140)};
+    if(x.poll){ c.poll = {q: String(x.poll.q||'').slice(0,200), opts: (x.poll.opts||[]).slice(0,6).map(o => String(o).slice(0,80))}; c.votes = {}; for(const k in (x.votes||{})) c.votes[k] = Number(x.votes[k]); }
+    c.reacts = {}; for(const e in (x.reacts||{})) c.reacts[String(e).slice(0,8)] = (x.reacts[e]||[]).slice(0,20).map(r => ({k: String(r.k), n: String(r.n||'').slice(0,40)}));
+    if(c.deleted || c.text || c.poll) addChat(c, true);
+  });
+  if(d.pin && !pinnedId) pinnedId = String(d.pin);
+  renderChatLog();
+}
+
+/* ================= Voice messages (hold to record; separate from the room mic) ================= */
+let rec = null;
+function startVoice(){
+  if(rec || !localStream || typeof MediaRecorder === 'undefined'){ if(typeof MediaRecorder === 'undefined') toast('Voice messages are not supported here.'); return; }
+  const track = localStream.getAudioTracks()[0]; if(!track){ toast('No microphone found.'); return; }
+  const t = track.clone(); t.enabled = true;
+  // AAC in MP4 plays on every browser (iPhone, Mac, Windows), so prefer it; fall back to WebM/Opus.
+  const mime = ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(new MediaStream([t]), mime ? {mimeType: mime} : undefined);
+  const parts = []; mr.ondataavailable = e => { if(e.data && e.data.size) parts.push(e.data); };
+  rec = {mr, t, parts, start: Date.now(), cancel: false};
+  mr.onstop = () => {
+    const r = rec; rec = null; t.stop(); $('#voiceRec').hidden = true; $('#chatIn').hidden = false;
+    const dur = (Date.now() - r.start) / 1000;
+    if(r.cancel){ toast('Voice message cancelled'); return; }
+    if(dur < 0.6){ toast('Hold the button to record'); return; }
+    const type = (mr.mimeType || 'audio/webm').split(';')[0], ext = type.includes('mp4') ? 'm4a' : 'webm';
+    const s = Math.round(dur); sendFile(new File(parts, 'Voice message ' + Math.floor(s/60) + '.' + String(s%60).padStart(2,'0') + '.' + ext, {type}), {voice: true, dur: s});
+  };
+  mr.start(250);
+  $('#voiceRec').hidden = false; $('#chatIn').hidden = true;
+  const tickRec = () => { if(!rec) return; const s = Math.floor((Date.now() - rec.start) / 1000); $('#voiceTime').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); if(s >= 120) stopVoice(false); else setTimeout(tickRec, 200); };
+  tickRec();
+}
+function stopVoice(cancel){ if(!rec) return; rec.cancel = cancel; try{ rec.mr.stop(); }catch(_){} }
+
+/* ================= @mention suggestions ================= */
+let mentionSel = 0, mentionItems = [];
+function updateMentionList(){
+  const input = $('#chatIn'), list = $('#mentionList');
+  const upto = input.value.slice(0, input.selectionStart), mm = upto.match(/@([^@\n]{0,30})$/);
+  if(!mm){ list.hidden = true; mentionItems = []; return; }
+  const q = mm[1].toLowerCase();
+  const names = [...new Set([...members.values()].filter(m => m.live).map(m => m.name))].filter(n => n !== me);
+  mentionItems = [...names, 'everyone'].filter(n => n.toLowerCase().startsWith(q)).slice(0, 8);
+  if(!mentionItems.length || (mentionItems.length === 1 && mentionItems[0].toLowerCase() === q)){ list.hidden = true; mentionItems = []; return; } // already typed in full
+  mentionSel = Math.min(mentionSel, mentionItems.length - 1);
+  list.innerHTML = mentionItems.map((n, i) => '<button class="'+(i === mentionSel ? 'on' : '')+'" data-i="'+i+'"><span class="av" style="background:'+(n === 'everyone' ? 'var(--muted)' : nameColor(n))+'">'+esc(n === 'everyone' ? '@' : (n[0]||'?').toUpperCase())+'</span>'+esc(n === 'everyone' ? 'everyone (whole room)' : n)+'</button>').join('');
+  list.hidden = false;
+}
+function pickMention(i){
+  const input = $('#chatIn'), n = mentionItems[i]; if(!n) return;
+  const pos = input.selectionStart, upto = input.value.slice(0, pos), at = upto.lastIndexOf('@');
+  input.value = input.value.slice(0, at) + '@' + n + ' ' + input.value.slice(pos);
+  const p = at + n.length + 2; input.setSelectionRange(p, p); input.focus();
+  $('#mentionList').hidden = true; mentionItems = [];
+}
+
+/* ================= Files in chat (peer to peer, no size limit, nothing stored on any server) ================= */
+const files = new Map(); // id -> {name, size, mime, url, got, done, failed, parts, from}
+const FCH = 16000; // bytes per message (stays under PeerJS's own chunking size)
+const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(0) + ' KB' : n < 1073741824 ? (n/1048576).toFixed(1) + ' MB' : (n/1073741824).toFixed(2) + ' GB';
+const fileIcon = (mime, name) => /^image\//.test(mime) ? '🖼️' : /^video\//.test(mime) ? '🎬' : /^audio\//.test(mime) ? '🎵' : /pdf$/.test(mime) || /\.pdf$/i.test(name) ? '📕' : /zip|compressed|tar|rar|7z/.test(mime + name) ? '🗜️' : /sheet|excel|csv/.test(mime + name) ? '📊' : /presentation|powerpoint|key$/.test(mime + name) ? '📽️' : /word|document|text/.test(mime) ? '📄' : '📦';
+function fileCardHTML(f){
+  const pct = f.size ? Math.min(100, Math.round(f.got / f.size * 100)) : 100;
+  let sub = fmtSize(f.size);
+  if(f.failed) sub += ' · stopped';
+  else if(!f.done) sub += ' · ' + (f.sending ? 'sending ' : 'receiving ') + pct + '%';
+  if(f.voice){
+    const d = f.dur || 0;
+    const len = Math.floor(d/60)+':'+String(d%60).padStart(2,'0');
+    return '<div class="fcard voicec">'+(f.done && f.url
+      ? '<div class="vrow"><button class="vplay" type="button" data-voice="'+f.url+'" data-dur="'+d+'" aria-label="Play voice message">▶</button><div class="vbar"><i></i></div><span class="vdur">'+len+'</span></div>'
+      : '<div class="frow"><div class="ficon">🎙️</div><div class="fsub" data-k="fsub">'+sub+'</div></div><div class="fbar"><i data-k="fbar" style="width:'+pct+'%"></i></div>')+'</div>';
+  }
+  let media = '';
+  if(f.done && f.url && /^image\//.test(f.mime)) media = '<img src="'+f.url+'" alt="'+esc(f.name)+'" data-open="'+f.url+'">';
+  else if(f.done && f.url && /^video\/(mp4|webm|quicktime)/.test(f.mime)) media = '<video src="'+f.url+'" controls preload="metadata"></video>';
+  return '<div class="fcard">'+media+
+    '<div class="frow"><div class="ficon">'+fileIcon(f.mime, f.name)+'</div><div style="min-width:0;flex:1"><div class="fname">'+esc(f.name)+'</div><div class="fsub" data-k="fsub">'+sub+'</div></div></div>'+
+    (!f.done && !f.failed ? '<div class="fbar"><i data-k="fbar" style="width:'+pct+'%"></i></div>' : '')+
+    (f.done && f.url ? '<a class="fdl" href="'+f.url+'" download="'+esc(f.name)+'">Download</a>' : '')+
+  '</div>';
+}
+let fileRepaint = 0;
+function paintFile(id, full){
+  const f = files.get(id); if(!f) return;
+  const el = document.querySelector('.ol.file[data-fid="'+CSS.escape(id)+'"]'); if(!el) return;
+  if(full){ renderChatLog(); return; }
+  const now = Date.now(); if(now - (f._p || 0) < 150) return; f._p = now;
+  const pct = f.size ? Math.min(100, Math.round(f.got / f.size * 100)) : 100;
+  const bar = el.querySelector('[data-k=fbar]'); if(bar) bar.style.width = pct + '%';
+  const sub = el.querySelector('[data-k=fsub]'); if(sub) sub.textContent = fmtSize(f.size) + ' · ' + (f.sending ? 'sending ' : 'receiving ') + pct + '%';
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitDrain(m){
+  // Back-pressure: don't pile up more than a few MB in the connection, so video and chat stay smooth.
+  for(;;){
+    const c = m.conn; if(!c || !c.open) return false;
+    const dc = c.dataChannel; const queued = (dc ? dc.bufferedAmount : 0) + (c.bufferSize || 0) * FCH;
+    if(queued < 2 * 1048576) return true;
+    await sleep(25);
+  }
+}
+async function sendFile(file, extra = {}){
+  const targets = [...members.values()].filter(m => m.conn && m.conn.open);
+  if(!targets.length){ toast('No one else is in the room to send to.'); return; }
+  if(file.size > 1073741824) toast('Big file ('+fmtSize(file.size)+'). Keep Tunnel open until it finishes.');
+  const id = myId + '-f' + Date.now() + '-' + Math.random().toString(36).slice(2,6);
+  const f = {name: file.name || 'file', size: file.size, mime: file.type || '', url: URL.createObjectURL(file), got: 0, done: false, sending: true, voice: !!extra.voice, dur: extra.dur || 0};
+  files.set(id, f);
+  addChat({id, from: myId, who: me, text: '', file: f, at: Date.now(), mine: true});
+  const meta = {t:'fmeta', id, name: f.name, size: f.size, mime: f.mime, at: Date.now(), voice: f.voice, dur: f.dur};
+  const sent = new Map(targets.map(m => [m, 0]));
+  const progress = () => { f.got = Math.min(...sent.values()); paintFile(id); };
+  await Promise.all(targets.map(async m => {
+    send(m, meta);
+    let off = 0;
+    while(off < file.size){
+      const block = await file.slice(off, Math.min(file.size, off + 1048576)).arrayBuffer();
+      for(let i = 0; i < block.byteLength; i += FCH){
+        if(!(await waitDrain(m))){ sent.set(m, file.size); return; }
+        m.conn.send({t:'fc', id, d: block.slice(i, i + FCH)});
+        sent.set(m, off + Math.min(block.byteLength, i + FCH)); progress();
+      }
+      off += block.byteLength;
+    }
+    if(await waitDrain(m)) send(m, {t:'fend', id});
+  }));
+  f.got = f.size; f.done = true; f.sending = false; paintFile(id, true);
+}
+function onFileData(m, d){
+  if(d.t === 'fmeta'){
+    if(files.has(d.id)) return;
+    const f = {name: String(d.name||'file').slice(0,200), size: Math.max(0, Number(d.size)||0), mime: String(d.mime||'').slice(0,100), url:'', got:0, done:false, parts:[], from:m.id, voice: !!d.voice, dur: Math.max(0, Math.min(600, Number(d.dur)||0))};
+    files.set(d.id, f);
+    addChat({id: d.id, from: m.id, who: m.name, text: '', file: f, at: Number(d.at) || Date.now()});
+    if(f.size === 0) finishFile(d.id);
+    return;
+  }
+  const f = files.get(d.id); if(!f || f.done || f.failed) return;
+  if(d.t === 'fc'){
+    const buf = d.d; const n = buf ? (buf.byteLength || 0) : 0; if(!n) return;
+    f.parts.push(buf); f.got += n; paintFile(d.id);
+  } else if(d.t === 'fend'){ finishFile(d.id); }
+  else if(d.t === 'fcancel'){ f.failed = true; f.parts = null; paintFile(d.id, true); }
+}
+function finishFile(id){
+  const f = files.get(id); if(!f) return;
+  const blob = new Blob(f.parts || [], {type: f.mime || 'application/octet-stream'});
+  f.parts = null; f.url = URL.createObjectURL(blob); f.done = true; f.got = f.size;
+  paintFile(id, true);
+  const log = $('#chatLog'); if(log.scrollHeight - log.scrollTop - log.clientHeight < 400) log.scrollTop = log.scrollHeight;
+}
+function failFilesFrom(id){ for(const [fid, f] of files) if(f.from === id && !f.done && !f.failed){ f.failed = true; f.parts = null; paintFile(fid, true); } }
+(function wireFiles(){
+  const input = $('#fileIn'), col = $('#chatCol');
+  const sendAll = list => { for(const file of list) sendFile(file); };
+  $('#fileBtn').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { sendAll([...input.files]); input.value = ''; });
+  let depth = 0;
+  col.addEventListener('dragenter', e => { if([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); depth++; col.classList.add('dropping'); } });
+  col.addEventListener('dragover', e => { if([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  col.addEventListener('dragleave', () => { if(--depth <= 0){ depth = 0; col.classList.remove('dropping'); } });
+  col.addEventListener('drop', e => { e.preventDefault(); depth = 0; col.classList.remove('dropping'); sendAll([...e.dataTransfer.files]); });
+  // Stop Chrome from opening a file dropped elsewhere on the page.
+  window.addEventListener('dragover', e => e.preventDefault()); window.addEventListener('drop', e => e.preventDefault());
+  $('#chatIn').addEventListener('paste', e => {
+    const list = [...(e.clipboardData && e.clipboardData.files || [])]; if(!list.length) return;
+    e.preventDefault(); sendAll(list.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], 'Screenshot ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}).replace(':','.') + (i ? ' ('+i+')' : '') + '.' + ((f.type.split('/')[1]) || 'png'), {type: f.type})));
+  });
+  $('#chatLog').addEventListener('click', e => { const img = e.target.closest('img[data-open]'); if(img) window.open(img.dataset.open, '_blank'); });
+})();
+const narrowMQ = matchMedia('(max-width:860px) and (orientation:portrait)');
+function setChatOpen(on, remember = true){
+  chatOpen = on; if(remember) store.set('chatMin', on ? '0' : '1');
+  $('#chatCol').classList.toggle('min', !on);
+  document.querySelector('.rail [data-chat]').classList.toggle('on', on);
+  if(on){ unread = 0; $('#chatBadge').hidden = true; $('#chatMiniBadge').hidden = true; const log = $('#chatLog'); log.scrollTop = log.scrollHeight; }
+}
+(function wireDock(){
+  const input = $('#chatIn'), pick = $('#emoPick');
+  const go = () => { sendChat(input.value); input.value = ''; input.style.height = 'auto'; pick.hidden = true; $('#mentionList').hidden = true; };
+  $('#chatSend').addEventListener('click', go);
+  input.addEventListener('keydown', e => {
+    const ml = $('#mentionList');
+    if(!ml.hidden && mentionItems.length){
+      if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); mentionSel = (mentionSel + (e.key === 'ArrowDown' ? 1 : -1) + mentionItems.length) % mentionItems.length; updateMentionList(); return; }
+      if(e.key === 'Enter' || e.key === 'Tab'){ e.preventDefault(); pickMention(mentionSel); return; }
+      if(e.key === 'Escape'){ ml.hidden = true; return; }
+    }
+    if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); go(); }
+    else if(e.key === 'Escape'){ if(editingId){ setEditing(null); } else if(replyTo){ setReply(null); } else { pick.hidden = true; input.blur(); } }
+    else if(e.key === 'ArrowUp' && !input.value){ const mine = [...chats].reverse().find(c => c.mine && c.text && !c.deleted && !c.file && !c.poll && Date.now() - c.at < EDIT_MS); if(mine){ e.preventDefault(); setEditing(mine.id); } }
+  });
+  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight) + 'px'; };
+  input.addEventListener('input', () => { mentionSel = 0; updateMentionList(); grow(); });
+  input.addEventListener('click', updateMentionList);
+  $('#mentionList').addEventListener('mousedown', e => { const b = e.target.closest('[data-i]'); if(b){ e.preventDefault(); pickMention(Number(b.dataset.i)); } });
+  $('#composeX').addEventListener('click', () => { if(editingId) setEditing(null); else setReply(null); });
+  $('#pinX').addEventListener('click', () => { setPin2('', false); renderChatLog(); });
+  $('#pinBar').addEventListener('click', e => { if(!e.target.closest('#pinX') && pinnedId) flashMsg(pinnedId); });
+  const log = $('#chatLog');
+  log.addEventListener('scroll', () => { if(log.scrollHeight - log.scrollTop - log.clientHeight < 40){ newWhileUp = 0; $('#newPill').hidden = true; } });
+  $('#newPill').addEventListener('click', () => { log.scrollTo({top: log.scrollHeight, behavior:'smooth'}); });
+  // message actions (hover toolbar, reactions, polls, quotes)
+  let rpick = null; const closeR = () => { if(rpick){ rpick.remove(); rpick = null; } };
+  log.addEventListener('click', e => {
+    const cp = e.target.closest('.cbcopy');
+    if(cp){ const code = cp.parentElement.querySelector('pre').textContent; (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => { cp.textContent = 'Copied ✓'; setTimeout(() => { cp.textContent = 'Copy'; }, 1400); }).catch(() => toast('Could not copy. Select the code and press ⌘C.')); return; }
+    const sp = e.target.closest('.spoiler'); if(sp && !sp.classList.contains('shown')){ sp.classList.add('shown'); return; }
+    const vp = e.target.closest('.vplay'); if(vp){ toggleVoice(vp.dataset.voice); return; }
+    const item = e.target.closest('.ol[data-id]'); if(!item) return; const id = item.dataset.id, c = chatById(id); if(!c) return;
+    if(isTouch && !e.target.closest('button,a,audio,video,img,.spoiler,.quote')){ const on = !item.classList.contains('showacts'); log.querySelectorAll('.ol.showacts').forEach(x => x.classList.remove('showacts')); item.classList.toggle('showacts', on); return; }
+    const act = e.target.closest('[data-act]'), rc = e.target.closest('[data-react]'), vote = e.target.closest('[data-vote]'), jump = e.target.closest('[data-jump]');
+    if(rc){ toggleReact(id, rc.dataset.react); return; }
+    if(vote){ votePoll(id, Number(vote.dataset.vote)); return; }
+    if(jump){ flashMsg(jump.dataset.jump); return; }
+    if(!act) return;
+    const a = act.dataset.act;
+    if(a === 'reply') setReply(c);
+    else if(a === 'edit') setEditing(id);
+    else if(a === 'unsend') unsend(id);
+    else if(a === 'pin'){ setPin2(pinnedId === id ? '' : id, false); if(pinnedId) addSys('You pinned a message'); renderChatLog(); }
+    else if(a === 'react'){
+      closeR(); rpick = document.createElement('div'); rpick.className = 'rpick';
+      rpick.innerHTML = QUICK_REACTS.map(x => '<button data-e="'+x+'">'+x+'</button>').join('');
+      document.body.appendChild(rpick);
+      const r = act.getBoundingClientRect(), w = rpick.offsetWidth;
+      rpick.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px'; rpick.style.top = Math.max(8, r.top - rpick.offsetHeight - 6) + 'px';
+      rpick.addEventListener('click', ev => { const b = ev.target.closest('[data-e]'); if(b){ toggleReact(id, b.dataset.e); closeR(); } });
+      e.stopPropagation();
+    }
+  });
+  document.addEventListener('click', e => { if(rpick && !rpick.contains(e.target)) closeR(); });
+  $('#chatLog').addEventListener('scroll', closeR);
+  // hold-to-record voice message
+  const vb = $('#voiceBtn');
+  vb.addEventListener('pointerdown', e => { e.preventDefault(); vb.setPointerCapture(e.pointerId); vb.classList.add('rec'); startVoice(); });
+  const vEnd = e => { if(!vb.classList.contains('rec')) return; vb.classList.remove('rec'); const r = vb.getBoundingClientRect(), out = e.clientX < r.left - 40 || e.clientX > r.right + 40 || e.clientY < r.top - 60 || e.clientY > r.bottom + 40; stopVoice(out); };
+  vb.addEventListener('pointerup', vEnd); vb.addEventListener('pointercancel', e => { vb.classList.remove('rec'); stopVoice(true); });
+  vb.addEventListener('pointermove', e => { if(!rec) return; const r = vb.getBoundingClientRect(), out = e.clientX < r.left - 40 || e.clientX > r.right + 40 || e.clientY < r.top - 60 || e.clientY > r.bottom + 40; $('#voiceRec').classList.toggle('cancel', out); });
+  $('#emoBtn').addEventListener('click', ev => { ev.stopPropagation(); pick.hidden = !pick.hidden; if(!pick.hidden) renderEmojiPicker(pick, input); });
+  document.addEventListener('click', ev => { if(!pick.hidden && !pick.contains(ev.target) && ev.target !== $('#emoBtn')) pick.hidden = true; });
+  document.querySelector('.rail [data-chat]').addEventListener('click', () => { if(chatOpen) setChatOpen(false); else { setChatOpen(true); input.focus(); } });
+  $('#chatMin').addEventListener('click', () => setChatOpen(false));
+  $('#chatExpand').addEventListener('click', () => { setChatOpen(true); input.focus(); });
+  setChatOpen(chatOpen, false);
+  // Drag the left edge to resize the chat column.
+  const col = $('#chatCol'), grip = $('#chatGrip');
+  const setW = w => { w = Math.max(260, Math.min(640, w)); document.documentElement.style.setProperty('--chatW', w + 'px'); return w; };
+  setW(Number(store.get('chatW', '360')));
+  const setH = h => { h = Math.max(160, Math.min(innerHeight * 0.75, h)); document.documentElement.style.setProperty('--chatH', h + 'px'); return h; };
+  if(store.get('chatH')) setH(Number(store.get('chatH')));
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); grip.classList.add('drag'); grip.setPointerCapture(e.pointerId);
+    const narrow = narrowMQ.matches, r0 = col.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    // Wide window: drag the left edge sideways. Narrow window: drag the top edge up or down.
+    const move = ev => narrow ? setH(r0.height + (y0 - ev.clientY)) : setW(r0.width + (x0 - ev.clientX));
+    const up = () => { grip.classList.remove('drag'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); const r = col.getBoundingClientRect(); narrow ? store.set('chatH', String(Math.round(r.height))) : store.set('chatW', String(Math.round(r.width))); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
+  });
+})();
+
+/* ================= Ambient sounds (generated in the browser) ================= */
+const sounds = {}; const SOUND_LIST = [['rain','Rain'],['waves','Ocean waves'],['cafe','Café hum'],['brown','Brown noise'],['white','White noise']];
+const soundVol = store.json('soundVol', {});
+function noiseBuffer(type){
+  const len = audioCtx.sampleRate * 4, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+  let last = 0, b0=0, b1=0, b2=0;
+  for(let i=0;i<len;i++){ const w = Math.random()*2-1;
+    if(type === 'brown'){ last = (last + 0.02*w)/1.02; d[i] = last*3.5; }
+    else if(type === 'pink'){ b0 = 0.99765*b0 + w*0.0990460; b1 = 0.96300*b1 + w*0.2965164; b2 = 0.57000*b2 + w*1.0526913; d[i] = (b0+b1+b2+w*0.1848)*0.18; }
+    else d[i] = w*0.5; }
+  return buf;
+}
+function ensureSound(key){
+  if(sounds[key]) return sounds[key];
+  const src = audioCtx.createBufferSource(); src.loop = true;
+  const g = audioCtx.createGain(); g.gain.value = 0; let out = src;
+  if(key === 'rain'){ src.buffer = noiseBuffer('pink'); const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 900; src.connect(f); out = f; }
+  else if(key === 'brown'){ src.buffer = noiseBuffer('brown'); }
+  else if(key === 'white'){ src.buffer = noiseBuffer('white'); const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 7000; src.connect(f); out = f; }
+  else if(key === 'cafe'){ src.buffer = noiseBuffer('pink'); const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 450; f.Q.value = 0.6; src.connect(f); out = f; }
+  else if(key === 'waves'){ src.buffer = noiseBuffer('brown'); const lfo = audioCtx.createOscillator(), lg = audioCtx.createGain(), mod = audioCtx.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 0.5; mod.gain.value = 0.5; lfo.connect(lg); lg.connect(mod.gain); src.connect(mod); out = mod; lfo.start(); }
+  out.connect(g); g.connect(audioCtx.destination); src.start();
+  return (sounds[key] = g);
+}
+function setSound(key, v){ soundVol[key] = v; store.set('soundVol', soundVol); if(audioCtx.state === 'suspended') audioCtx.resume(); const g = ensureSound(key); g.gain.setTargetAtTime(v * (key === 'white' ? 0.25 : 0.6), audioCtx.currentTime, 0.1); }
+
+/* ================= Side panel ================= */
+let currentPanel = '';
+const TITLES = {timer:'Focus timer', tasks:'Tasks & notes', sounds:'Ambient sounds', stats:'Stats', settings:'Settings'};
+document.querySelectorAll('.rail [data-panel]').forEach(b => b.addEventListener('click', () => openPanel(currentPanel === b.dataset.panel ? '' : b.dataset.panel)));
+$('#sideClose').addEventListener('click', () => openPanel(''));
+function openPanel(p){
+  currentPanel = p;
+  document.querySelectorAll('.rail [data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === p));
+  $('#side').hidden = !p;
+  if(p) renderPanel();
+}
+function renderPanel(){
+  const body = $('#sideBody'); $('#sideTitle').textContent = TITLES[currentPanel] || '';
+  ({timer:panelTimer, tasks:panelTasks, sounds:panelSounds, stats:panelStats, settings:panelSettings}[currentPanel] || (()=>{}))(body);
+}
+function panelTimer(body){
+  body.innerHTML =
+    '<div class="modes"><button data-m="focus">Focus</button><button data-m="short">Short break</button><button data-m="long">Long break</button></div>'+
+    '<div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" stroke="var(--line)" stroke-width="10" fill="none"/>'+
+      '<circle id="ringArc" cx="100" cy="100" r="88" stroke="var(--accent)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="0"/></svg>'+
+      '<div class="in"><div class="bigtime num" id="bigTime">25:00</div><div class="muted" style="font-size:12px">Round '+tState.round+' of '+timerCfg.rounds+'</div></div></div>'+
+    '<div class="row"><button class="primary" id="tStart" style="flex:1">'+(tState.running ? 'Pause' : 'Start')+'</button><button id="tReset">Reset</button><button id="tSkip">Skip</button></div>'+
+    '<button id="tGroup" title="Starts the same focus session for everyone in the room">Start focus together ('+timerCfg.focus+' min)</button>'+
+    '<div class="box"><span class="label">Lengths (minutes)</span>'+
+      '<div class="row"><label style="flex:1;font-size:12px" class="muted">Focus<input id="cfF" type="number" min="1" max="180" value="'+timerCfg.focus+'"></label>'+
+      '<label style="flex:1;font-size:12px" class="muted">Short<input id="cfS" type="number" min="1" max="60" value="'+timerCfg.short+'"></label>'+
+      '<label style="flex:1;font-size:12px" class="muted">Long<input id="cfL" type="number" min="1" max="90" value="'+timerCfg.long+'"></label></div>'+
+      '<label class="switch" style="font-size:13px">Start next session automatically<input type="checkbox" id="cfAuto"'+(timerCfg.autoNext?' checked':'')+'></label>'+
+      '<label class="switch" style="font-size:13px">Chime when a session ends<input type="checkbox" id="cfChime"'+(settings.sound?' checked':'')+'></label></div>'+
+    '<p class="muted" style="margin:0;font-size:12px">Everyone sees your timer on your tile. <b>Start focus together</b> starts the same countdown for the whole room. 25+ focus minutes a day keeps your streak going.</p>';
+  body.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === tState.mode); b.addEventListener('click', () => { if(tState.running) creditFocus(); setMode(b.dataset.m); }); });
+  $('#tStart').addEventListener('click', startPause); $('#tGroup').addEventListener('click', startTogether); $('#tReset').addEventListener('click', resetTimer); $('#tSkip').addEventListener('click', finishPhase);
+  const saveCfg = () => { timerCfg.focus = +$('#cfF').value || 25; timerCfg.short = +$('#cfS').value || 5; timerCfg.long = +$('#cfL').value || 15; timerCfg.autoNext = $('#cfAuto').checked; store.set('timerCfg', timerCfg); if(!tState.running){ tState.left = modeLen(tState.mode); syncTimer(); } };
+  ['cfF','cfS','cfL','cfAuto'].forEach(id => $('#'+id).addEventListener('change', saveCfg));
+  $('#cfChime').addEventListener('change', e => { settings.sound = e.target.checked; store.set('chime', settings.sound ? '1':'0'); });
+  paintTime();
+}
+function panelTasks(body){
+  const open = tasks.filter(t => !t.done).length;
+  body.innerHTML =
+    '<div class="box"><div class="row"><span class="label" style="flex:1">Tasks</span><span class="muted" style="font-size:12px">'+open+' open</span></div>'+
+    '<div class="row"><input id="taskIn" placeholder="Add a task and press Enter" maxlength="120"><button class="primary" id="taskAdd">Add</button></div>'+
+    '<div id="taskList" style="display:flex;flex-direction:column;gap:6px"></div>'+
+    (tasks.some(t => t.done) ? '<button class="ghost muted" id="clearDone" style="align-self:flex-start;padding:4px 0">Clear completed</button>' : '')+'</div>'+
+    '<div class="box"><div class="row"><span class="label" style="flex:1">Sticky notes</span><button id="noteAdd" style="padding:4px 9px">+ Note</button></div><div class="notes" id="notes"></div></div>';
+  const list = $('#taskList');
+  if(!tasks.length) list.innerHTML = '<span class="muted" style="font-size:13px">No tasks yet. Click ★ on a task to show it as your status.</span>';
+  tasks.forEach((t, i) => {
+    const el = document.createElement('div'); el.className = 'task' + (t.done ? ' done' : '');
+    el.innerHTML = '<input type="checkbox"'+(t.done?' checked':'')+' aria-label="Done"><span>'+esc(t.text)+'</span><button class="ghost" title="Show as my status">★</button><button class="ghost" title="Delete">✕</button>';
+    el.querySelector('input').addEventListener('change', e => { t.done = e.target.checked; if(t.done){ sessionStats.tasksDone++; dayData.tasks = (dayData.tasks||0)+1; saveDay(); toast('Nice! Task done.'); } saveTasks(); renderPanel(); });
+    const [star, del] = el.querySelectorAll('button');
+    star.addEventListener('click', () => { $('#statusIn').value = t.text; $('#statusIn').dispatchEvent(new Event('change')); });
+    del.addEventListener('click', () => { tasks.splice(i,1); saveTasks(); renderPanel(); });
+    list.appendChild(el);
+  });
+  const add = () => { const v = $('#taskIn').value.trim(); if(!v) return; tasks.push({text:v, done:false}); saveTasks(); renderPanel(); $('#taskIn').focus(); };
+  $('#taskAdd').addEventListener('click', add); $('#taskIn').addEventListener('keydown', e => { if(e.key === 'Enter') add(); });
+  const cd = $('#clearDone'); if(cd) cd.addEventListener('click', () => { tasks = tasks.filter(t => !t.done); saveTasks(); renderPanel(); });
+  const nw = $('#notes');
+  notes.forEach((n, i) => {
+    const el = document.createElement('div'); el.className = 'note'; el.style.background = n.c;
+    el.innerHTML = '<button class="x" aria-label="Delete note">✕</button><textarea placeholder="Write a note…" aria-label="Note">'+esc(n.t)+'</textarea>';
+    el.querySelector('textarea').addEventListener('input', e => { n.t = e.target.value; saveNotes(); });
+    el.querySelector('.x').addEventListener('click', () => { notes.splice(i,1); saveNotes(); renderPanel(); });
+    nw.appendChild(el);
+  });
+  $('#noteAdd').addEventListener('click', () => { notes.push({c: NOTE_COLORS[notes.length % NOTE_COLORS.length], t:''}); saveNotes(); renderPanel(); });
+}
+function panelSounds(body){
+  body.innerHTML = '<div class="box">'+SOUND_LIST.map(([k,l]) => '<label class="sound" for="snd_'+k+'"><span>'+l+'</span><input type="range" id="snd_'+k+'" min="0" max="1" step="0.02" value="'+(soundVol[k]||0)+'"></label>').join('')+
+    '<button id="sndOff" style="align-self:flex-start">Stop all</button></div>'+
+    '<p class="muted" style="margin:0;font-size:12px">Sounds play only on your Mac. Friends never hear them, and you can mix them with your own music.</p>';
+  SOUND_LIST.forEach(([k]) => $('#snd_'+k).addEventListener('input', e => setSound(k, Number(e.target.value))));
+  $('#sndOff').addEventListener('click', () => { SOUND_LIST.forEach(([k]) => { soundVol[k] = 0; if(sounds[k]) setSound(k, 0); }); store.set('soundVol', soundVol); renderPanel(); });
+}
+function panelStats(body){
+  const all = store.json('days', {}); const days = [];
+  for(let i=6;i>=0;i--){ const d = new Date(); d.setDate(d.getDate()-i); days.push({d, min: (all[dayKey(d)]||{}).min || 0}); }
+  const max = Math.max(60, ...days.map(x => x.min));
+  const total = Object.values(all).reduce((s,x) => s + (x.min||0), 0);
+  const board = [{name: me + ' (you)', min: myInfo.todayMin, streak: streak()}].concat([...members.values()].filter(m => m.live).map(m => ({name:m.name, min:m.info.todayMin||0, streak:m.info.streak||0}))).sort((a,b) => b.min - a.min);
+  body.innerHTML =
+    '<div class="statgrid"><div class="stat"><span class="muted">Today</span><b class="num">'+hm(myInfo.todayMin)+'</b></div>'+
+    '<div class="stat"><span class="muted">Streak</span><b class="num">'+streak()+' days</b></div>'+
+    '<div class="stat"><span class="muted">Pomodoros today</span><b class="num">'+(dayData.pomos||0)+'</b></div>'+
+    '<div class="stat"><span class="muted">All time</span><b class="num">'+hm(total)+'</b></div></div>'+
+    '<div class="box"><span class="label">Last 7 days</span><svg viewBox="0 0 300 130" style="width:100%">'+
+      days.map((x,i) => { const h = Math.round(86 * x.min / max); const X = 10 + i*41; return '<rect x="'+X+'" y="'+(100-h)+'" width="28" height="'+Math.max(h,2)+'" rx="5" fill="'+(i===6?'var(--accent)':'var(--lilac)')+'"/>'+
+        '<text x="'+(X+14)+'" y="118" text-anchor="middle" font-size="10" fill="var(--muted)">'+x.d.toLocaleDateString([], {weekday:'short'})+'</text>'+
+        (x.min ? '<text x="'+(X+14)+'" y="'+(95-h)+'" text-anchor="middle" font-size="9" fill="var(--muted)">'+Math.round(x.min)+'</text>' : ''); }).join('')+
+    '</svg><span class="muted" style="font-size:11px">Focus minutes per day</span></div>'+
+    '<div class="box"><span class="label">Everyone in the room · today</span>'+board.map((b,i) => '<div class="lb"><span class="rk">'+(i+1)+'</span><span class="nm">'+esc(b.name)+'</span><span class="muted num" style="font-size:12px">🔥 '+b.streak+'</span><span class="num" style="font-weight:600">'+hm(b.min)+'</span></div>').join('')+'</div>';
+}
+async function panelSettings(body){
+  body.innerHTML =
+    '<div class="box"><span class="label">Camera & microphone</span>'+
+      '<label class="muted" style="font-size:12px" for="camSel">Camera</label><select id="camSel"></select>'+
+      '<label class="muted" style="font-size:12px" for="micSel">Microphone</label><select id="micSel"></select>'+
+      '<div class="meter" title="Microphone level"><i id="micMeter"></i></div>'+
+      '<div class="row"><button id="sCam" style="flex:1">'+(camOn() ? 'Turn camera off' : 'Turn camera on')+'</button><button id="sMirror" style="flex:1">'+(settings.mirror ? 'Mirror: on' : 'Mirror: off')+'</button></div></div>'+
+    '<div class="box"><span class="label">Your name</span><div class="row"><input id="nickIn" maxlength="30" placeholder="Guest '+mySlot+'" value="'+esc(joinName)+'"><button class="primary" id="nickSave">Save</button></div>'+
+      '<span class="muted" style="font-size:12px">Shown on your tile and in the chat. Leave empty to be "Guest '+mySlot+'". You type it again each time you join.</span></div>'+
+    '<div class="box"><span class="label">In this room ('+(1+[...members.values()].filter(m => m.live).length)+' of '+MAX_ROOM+')</span><div class="muted" style="font-size:13px">Group code <b style="color:var(--ink)">'+esc(group)+'</b></div>'+
+      '<div class="row"><span class="dot online"></span><span style="flex:1">'+esc(me)+' <span class="muted">(you)</span></span>'+(micOn ? '<span class="muted" style="font-size:12px">mic on</span>' : '')+'</div>'+
+      [...members.values()].filter(m => m.live).map(m => '<div class="row"><span class="dot online"></span><span style="flex:1">'+esc(m.name)+'</span>'+(m.theyMic ? '<span class="muted" style="font-size:12px">mic on</span>' : '')+'</div>').join('')+
+      '<span class="muted" style="font-size:12px">Anyone who opens Tunnel with this group code joins this room, so keep the code private.</span></div>'+
+    '<div class="box"><span class="label">Microphone</span><label class="switch" style="font-size:13px">Mic on (everyone in the room hears you)<input type="checkbox" id="sMic"'+(micOn?' checked':'')+'></label>'+
+      '<span class="muted" style="font-size:12px">Your mic starts off every time you join.</span></div>'+
+    '<div class="box"><span class="label">Chat</span>'+
+      '<label class="switch" style="font-size:13px">Message sounds<input type="checkbox" id="sMsgSound"'+(settings.msgSound?' checked':'')+'></label>'+
+      '<span class="muted" style="font-size:12px">Double-click anyone\'s video to pat them 👋. Hover a message to react, quote, pin, edit or unsend (撤回). Formatting: **bold** *italic* ~~strike~~ `code` ```code block``` ||spoiler||. Shift+Enter for a new line.</span></div>'+
+    '<div class="box"><span class="label">Keyboard shortcuts</span><div style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px">'+
+      '<kbd>T</kbd><span>Start / pause focus timer</span><kbd>M</kbd><span>Mic on / off</span><kbd>Enter</kbd><span>Type in the group chat</span><kbd>C</kbd><span>Camera on / off</span><kbd>G</kbd><span>Grid / Pin view</span><kbd>Esc</kbd><span>Close panel</span></div></div>';
+  await fillDevices();
+  $('#camSel').addEventListener('change', e => switchDevice('video', e.target.value));
+  $('#micSel').addEventListener('change', e => switchDevice('audio', e.target.value));
+  $('#sCam').addEventListener('click', () => { toggleCamera(); renderPanel(); });
+  $('#sMirror').addEventListener('click', () => { settings.mirror = !settings.mirror; store.set('mirror', settings.mirror ? '1':'0'); selfTile.querySelector('video').classList.toggle('mirror', settings.mirror); renderPanel(); });
+  const saveNick = () => { const v = $('#nickIn').value.trim().slice(0,30); joinName = v; me = v || ('Guest ' + mySlot); refreshSelfName(); broadcast(infoMsg()); renderChatLog(); toast('Name saved'); renderPanel(); };
+  $('#nickSave').addEventListener('click', saveNick); $('#nickIn').addEventListener('keydown', e => { if(e.key === 'Enter') saveNick(); });
+  $('#sMic').addEventListener('change', e => { setMic(e.target.checked); renderPanel(); });
+  $('#sMsgSound').addEventListener('change', e => { settings.msgSound = e.target.checked; store.set('msgSound', e.target.checked ? '1' : '0'); });
+
+}
+
+/* ================= Devices ================= */
+const camOn = () => !!(localStream && localStream.getVideoTracks()[0] && localStream.getVideoTracks()[0].enabled);
+function toggleCamera(){
+  const t = localStream && localStream.getVideoTracks()[0]; if(!t) return; t.enabled = !t.enabled;
+  selfTile.querySelector('.placeholder').hidden = t.enabled;
+  selfTile.querySelector('[data-a=cam]').textContent = t.enabled ? 'Camera off' : 'Camera on';
+  toast(t.enabled ? 'Camera on' : 'Camera off');
+}
+async function fillDevices(){
+  const list = await navigator.mediaDevices.enumerateDevices();
+  const cur = { v: localStream.getVideoTracks()[0].getSettings().deviceId, a: localStream.getAudioTracks()[0].getSettings().deviceId };
+  const fill = (sel, kind, id) => { if(!sel) return; sel.innerHTML = list.filter(d => d.kind === kind).map((d,n) => '<option value="'+esc(d.deviceId)+'"'+(d.deviceId === id ? ' selected' : '')+'>'+esc(d.label || (kind === 'videoinput' ? 'Camera ' : 'Microphone ')+(n+1))+'</option>').join(''); };
+  fill($('#camSel'), 'videoinput', cur.v); fill($('#micSel'), 'audioinput', cur.a);
+}
+async function switchDevice(kind, id){
+  try{
+    const s = await navigator.mediaDevices.getUserMedia(kind === 'video' ? {video: vConstraint(id)} : {audio: aConstraint(id)});
+    const nt = (kind === 'video' ? s.getVideoTracks() : s.getAudioTracks())[0];
+    const old = (kind === 'video' ? localStream.getVideoTracks() : localStream.getAudioTracks())[0];
+    if(kind === 'video') nt.enabled = old.enabled;
+    localStream.removeTrack(old); localStream.addTrack(nt);
+    for(const m of members.values()){
+      if(!m.call || !m.call.peerConnection) continue;
+      const sender = m.call.peerConnection.getSenders().find(x => x.track && x.track.kind === nt.kind);
+      if(kind === 'video'){ if(sender) await sender.replaceTrack(nt); }
+      else { const c = nt.clone(); c.enabled = micOn; if(sender) await sender.replaceTrack(c); try{ m.audio && m.audio.stop(); }catch(_){} m.audio = c; }
+    }
+    old.stop();
+    if(kind === 'audio') micAn = makeAnalyser(new MediaStream([nt]));
+    selfTile.querySelector('video').srcObject = localStream;
+    store.set(kind === 'video' ? 'camId' : 'micId', id); toast((kind === 'video' ? 'Camera' : 'Microphone') + ' switched');
+  }catch(e){ toast('Could not switch to that device.'); fillDevices(); }
+}
+
+/* ================= Meters, speaking, connection quality ================= */
+function makeAnalyser(stream){ try{ if(!stream.getAudioTracks().length) return null; const src = audioCtx.createMediaStreamSource(stream); const an = audioCtx.createAnalyser(); an.fftSize = 512; src.connect(an); return an; }catch(_){ return null; } }
+function level(an){ if(!an) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let s = 0; for(const n of d){ const v = (n-128)/128; s += v*v; } return Math.sqrt(s/d.length); }
+let micAn = null;
+function meterLoop(){
+  if(!micAn && localStream) micAn = makeAnalyser(new MediaStream([localStream.getAudioTracks()[0]]));
+  const bar = $('#micMeter'); if(bar) bar.style.width = Math.min(100, level(micAn)*400) + '%';
+  for(const m of members.values()){
+    if(!m.tile || !m.analyser) continue;
+    const sp = m.theyMic && level(m.analyser) > 0.035;
+    m.tile.classList.toggle('speaking', sp);
+    const c = m.tile.querySelector('[data-k=spk]'); if(c) c.hidden = !sp;
+  }
+  requestAnimationFrame(meterLoop);
+}
+let tickN = 0;
+async function tick1s(){
+  tickN++;
+  if(tState.running && Date.now() >= tState.end) finishPhase();
+  paintTime();
+  if(tState.running && tState.mode === 'focus' && tickN % 30 === 0) creditFocus();
+  paintTimerChip(selfTile, myInfo);
+  for(const m of members.values()){
+    if(!m.tile) continue;
+    paintTimerChip(m.tile, m.info);
+    if(tickN % 3 || !m.call || !m.call.peerConnection) continue;
+    const ice = m.call.peerConnection.iceConnectionState;
+    if(ice === 'failed' || ice === 'closed' || (ice === 'disconnected' && (m.discAt = m.discAt || Date.now()) && Date.now() - m.discAt > 8000)){ dropMember(m); continue; }
+    if(ice !== 'disconnected') m.discAt = 0;
+    try{
+      const st = await m.call.peerConnection.getStats(); let rtt = null;
+      st.forEach(r => { if(r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime*1000; });
+      const q = m.tile && m.tile.querySelector('[data-k=q]');
+      if(q && rtt != null){ q.textContent = (rtt < 150 ? '● Good' : rtt < 300 ? '● OK' : '● Weak'); q.style.color = rtt < 150 ? '#4cd964' : rtt < 300 ? '#ffcc00' : '#ff6b60'; }
+    }catch(_){}
+  }
+}
+
+/* ================= Finish / leave ================= */
+$('#finishBtn').addEventListener('click', () => {
+  creditFocus();
+  $('#sumRoom').textContent = hm((Date.now() - joinedAt)/60000);
+  $('#sumFocus').textContent = hm(sessionStats.focusMin);
+  $('#sumPomo').textContent = sessionStats.pomodoros;
+  $('#sumTasks').textContent = sessionStats.tasksDone;
+  $('#finishModal').hidden = false;
+});
+$('#keepBtn').addEventListener('click', () => { $('#finishModal').hidden = true; });
+$('#leaveBtn').addEventListener('click', () => {
+  broadcast({t:'bye'});
+  for(const m of [...members.values()]) dropMember(m);
+  try{ peer && peer.destroy(); }catch(_){} try{ localStream.getTracks().forEach(t => t.stop()); }catch(_){}
+  location.reload();
+});
+
+/* ================= Keyboard ================= */
+document.addEventListener('keydown', e => {
+  if($('#app').hidden) return;
+  if(e.key === 'Escape'){ if(!$('#finishModal').hidden) $('#finishModal').hidden = true; else openPanel(''); return; }
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if(k === 't') startPause(); else if(k === 'm') setMic(!micOn); else if(k === 'enter'){ e.preventDefault(); if(!chatOpen) setChatOpen(true); $('#chatIn').focus(); } else if(k === 'c') toggleCamera(); else if(k === 'g') setView(view === 'grid' ? 'pin' : 'grid');
+});
+window.addEventListener('beforeunload', () => { creditFocus(); broadcast({t:'bye'}); try{ peer && peer.destroy(); }catch(_){} });
+})();
+</script>
+</body>
+</html>
