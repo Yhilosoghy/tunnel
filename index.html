@@ -273,6 +273,11 @@ kbd{font:500 11px var(--mono);border:1px solid var(--line-strong);border-radius:
 .micbtn .icon{width:16px;height:16px}
 .micbtn.on{background:var(--green);color:#fff}
 #toast{bottom:auto;top:70px}
+.tile .stallmsg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(28,28,30,.92);color:#fff;font-weight:600;font-size:14px;z-index:2;text-align:center;padding:10px}
+.tile .stallmsg b{font-size:26px} .tile .stallmsg small{font-weight:400;font-size:12px;opacity:.7}
+.tile.stalled .stallmsg{display:flex}
+.tile .ov{z-index:3}
+.netwarn{margin:10px 16px 0;padding:10px 14px;border-radius:12px;background:rgba(255,159,10,.16);color:var(--ink);box-shadow:0 0 0 .5px rgba(255,159,10,.5);font-size:13px;font-weight:500}
 .soundtap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:20;background:var(--accent);color:#fff;font-weight:600;padding:9px 16px;border-radius:999px;box-shadow:var(--shadow-lg);white-space:nowrap}
 .center{position:relative;min-height:0;min-width:0}
 /* Phone held sideways (short screen): one compact toolbar row, chat beside the videos */
@@ -477,6 +482,7 @@ kbd{font:500 11px var(--mono);border:1px solid var(--line-strong);border-radius:
       <div class="seg" role="group" aria-label="View"><button class="on" data-view="grid">Grid</button><button data-view="pin">Pin</button></div>
       <div class="count" title="People in the room"><span class="dot" id="presDot"></span><span id="countNum" class="num">1</span></div>
     </div>
+    <div class="netwarn" id="netWarn" hidden></div>
     <button class="soundtap" id="soundTap" hidden>🔈 Tap anywhere to turn on sound</button>
     <div class="stage" id="stage"><div class="grid" id="grid"></div></div>
   </div>
@@ -568,7 +574,8 @@ const roomPrefix = () => 'tunnel_' + slug(group) + '_s';
 const sid = n => roomPrefix() + n;
 const slotOf = id => Number(String(id).slice(roomPrefix().length)) || 0;
 const inRoom = id => String(id).startsWith(roomPrefix()) && slotOf(id) >= 1 && slotOf(id) <= MAX_ROOM;
-const vConstraint = id => id ? {deviceId:{exact:id}, width:{ideal:1280}, height:{ideal:720}} : {width:{ideal:1280}, height:{ideal:720}};
+// Phones and tablets send 15 frames per second: plenty for a study room, and much less heat and battery.
+const vConstraint = id => Object.assign(id ? {deviceId:{exact:id}} : {}, {width:{ideal:1280}, height:{ideal:720}}, matchMedia('(hover:none)').matches ? {frameRate:{ideal:15, max:20}} : {});
 const aConstraint = id => Object.assign(id ? {deviceId:{exact:id}} : {}, {echoCancellation:true, noiseSuppression:true, autoGainControl:true});
 async function join(){
   const err = $('#joinErr'); err.textContent = '';
@@ -587,18 +594,46 @@ async function join(){
   loadDay(); renderStreak();
   buildSelfTile();
   renderEmptyHint(); renderMic(); renderChatLog();
+  await loadRelay();
   startPeer(1);
   setInterval(tick1s, 1000);
+  setInterval(cameraWatch, 3000);
   setInterval(connectLoop, 6000);
   requestAnimationFrame(meterLoop);
   keepAwake(); showCamSwitch(); applySelfMirror();
+}
+
+/* ================= Relay backup (TURN) ================= */
+// When a network blocks direct connections (phone hotspots, strict Wi-Fi), video goes through a Cloudflare relay instead.
+const RELAY_URL = 'https://tunnel-relay.yhilosoghy.workers.dev/';
+let peerOpts = {};
+async function loadRelay(){
+  if(!/^https:/.test(RELAY_URL)) return;
+  try{
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(RELAY_URL, {signal: ctl.signal, cache: 'no-store'}); clearTimeout(t);
+    if(!r.ok) return;
+    const d = await r.json();
+    if(Array.isArray(d.iceServers) && d.iceServers.length) peerOpts = {config: {iceServers: [{urls: 'stun:stun.l.google.com:19302'}, ...d.iceServers]}};
+  }catch(_){}
+}
+// Seats that answer but never connect = your network is blocking them.
+const stuck = new Map(); // peer id -> first time seen stuck
+function renderNetWarn(){
+  const now = Date.now(), n = [...stuck.values()].filter(t => now - t > 15000).length, w = $('#netWarn');
+  if(!w) return; w.hidden = !n;
+  if(!n) return;
+  const connected = [...members.values()].some(m => m.conn && m.conn.open);
+  w.textContent = connected
+    ? '⚠️ Can\'t connect to ' + n + (n === 1 ? ' person' : ' people') + ' in this room. Their network may be blocking video calls.'
+    : '⚠️ ' + n + (n === 1 ? ' person is' : ' people are') + ' in this room, but your network is blocking the connection. Try another Wi-Fi or cellular data.';
 }
 
 /* ================= Peer / connections ================= */
 function setPresence(kind){ $('#presDot').className = 'dot ' + kind; }
 function startPeer(slot){
   if(slot > MAX_ROOM){ setPresence('off'); toast('This room is full ('+MAX_ROOM+' people). Try again later.'); return; }
-  const p = new Peer(sid(slot)); peer = p;
+  const p = new Peer(sid(slot), peerOpts); peer = p;
   p.on('open', id => {
     if(peer !== p) return;
     myId = id; mySlot = slot;
@@ -609,7 +644,7 @@ function startPeer(slot){
     if(peer !== p) return;
     if(e.type === 'unavailable-id' && !myId){ try{ p.destroy(); }catch(_){} startPeer(slot + 1); return; }
     if(e.type === 'unavailable-id'){ setPresence('off'); toast('Lost your seat in the room. Leave and join again.'); return; }
-    if(e.type === 'peer-unavailable'){ const id = String(e.message||'').split(' ').pop(); const d = dialing.get(id); if(d){ dialing.delete(id); try{ d.close(); }catch(_){} } return; }
+    if(e.type === 'peer-unavailable'){ const id = String(e.message||'').split(' ').pop(); stuck.delete(id); renderNetWarn(); const d = dialing.get(id); if(d){ dialing.delete(id); try{ d.close(); }catch(_){} } return; }
     if(['network','server-error','socket-error','socket-closed'].includes(e.type)) setPresence('off');
   });
   p.on('disconnected', () => { if(peer !== p) return; setPresence('off'); setTimeout(() => { try{ if(peer === p && !p.destroyed){ p.reconnect(); setPresence('online'); } }catch(_){} }, 2000); });
@@ -630,7 +665,12 @@ function connectLoop(){
     if(m && m.conn && m.conn.open){ if(!m.call && iWin(id)) placeCall(m); continue; }
     const d = dialing.get(id);
     if(d && Date.now() - d._at < 10000) continue;
-    if(d){ dialing.delete(id); try{ d.close(); }catch(_){} }
+    if(d){ // the seat answered (someone is there) but the connection never opened = blocked network
+      const answered = !!(d.peerConnection && d.peerConnection.remoteDescription);
+      dialing.delete(id); try{ d.close(); }catch(_){}
+      if(answered){ if(!stuck.has(id)) stuck.set(id, d._at); } else stuck.delete(id);
+    }
+    else if(!m) stuck.delete(id);
     let c; try{ c = peer.connect(id, {metadata:{name:me}, reliable:true}); }catch(_){ c = null; }
     if(!c) continue;
     c._at = Date.now(); c._out = true; dialing.set(id, c);
@@ -644,6 +684,7 @@ function onConn(conn){
   conn.on('open', () => adoptConn(conn.peer, conn, conn.metadata && conn.metadata.name));
 }
 function adoptConn(id, conn, name){
+  stuck.delete(id); renderNetWarn();
   const m = members.get(id) || newMember(id, name);
   if(name) m.name = String(name).slice(0, 40);
   if(m.conn && m.conn !== conn && m.conn.open){
@@ -786,8 +827,20 @@ async function recoverCamera(){
     }
   }
   if(dead(a)) micAn = null;
+  toast('Camera reconnected');
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ keepAwake(); setTimeout(recoverCamera, 400); } });
+// iPhone can silently pause the camera (heat, low battery, interruptions). Restart it if it stays paused.
+let camMutedSince = 0, camRestarts = 0;
+function cameraWatch(){
+  if(!localStream || document.hidden) return;
+  const v = localStream.getVideoTracks()[0];
+  if(!v || v.readyState === 'ended'){ recoverCamera(); return; }
+  if(v.enabled && v.muted){
+    camMutedSince = camMutedSince || Date.now();
+    if(Date.now() - camMutedSince > 5000 && camRestarts < 20){ camMutedSince = 0; camRestarts++; v.stop(); recoverCamera(); }
+  } else camMutedSince = 0;
+}
 
 /* ================= Tiles ================= */
 let selfTile = null, view = 'grid', pinnedKey = '__me';
@@ -833,6 +886,7 @@ function renderTile(m){
     '<div class="ov tr"><span class="chip mono" data-k="q" title="Connection">…</span><span class="chip mono" data-k="today">0m today</span></div>'+
     '<div class="ov bl"><span class="chip" data-k="timer" hidden></span><span class="chip hot" data-k="talkinfo" hidden></span></div>'+
     '<div class="msg" data-k="msg"></div>'+
+    '<div class="stallmsg"><b>📷</b>Camera paused<small>It usually comes back on its own</small></div>'+
     '<div class="hoverbar">'+
       '<button data-a="react" title="Send encouragement">Encourage</button>'+
       '<button data-a="pin">Pin</button>'+
@@ -1186,6 +1240,7 @@ function onPat(m, d){
 }
 function shakeTile(t){ if(!t) return; t.classList.remove('patted'); void t.offsetWidth; t.classList.add('patted'); }
 setInterval(refreshActs, 20000);
+setInterval(() => renderNetWarn(), 3000);
 /* sounds */
 function blip(freqs, vol = 0.12){
   if(!settings.msgSound || !audioCtx) return;
@@ -1844,6 +1899,11 @@ async function tick1s(){
   for(const m of members.values()){
     if(!m.tile) continue;
     paintTimerChip(m.tile, m.info);
+    if(tickN % 2 === 0 && m.video && m.video.getVideoPlaybackQuality){ // friend's video stopped moving?
+      const f = m.video.getVideoPlaybackQuality().totalVideoFrames;
+      m.stallN = f === m.lastFrames ? (m.stallN || 0) + 1 : 0; m.lastFrames = f;
+      m.tile.classList.toggle('stalled', m.stallN >= 3);
+    }
     if(tickN % 3 || !m.call || !m.call.peerConnection) continue;
     const ice = m.call.peerConnection.iceConnectionState;
     if(ice === 'failed' || ice === 'closed' || (ice === 'disconnected' && (m.discAt = m.discAt || Date.now()) && Date.now() - m.discAt > 8000)){ dropMember(m); continue; }
