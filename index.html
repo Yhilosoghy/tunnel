@@ -638,7 +638,9 @@ function startPeer(slot){
     if(peer !== p) return;
     myId = id; mySlot = slot;
     if(!joinName) me = 'Guest ' + slot;
-    refreshSelfName(); setPresence('online'); toast('You joined the room'); addSys('You joined the room · code ' + group); connectLoop();
+    refreshSelfName(); setPresence('online');
+    if(!announcedJoin){ announcedJoin = true; toast('You joined the room'); addSys('You joined the room · code ' + group); } // only once, not on every reconnect
+    connectLoop();
   });
   p.on('error', e => {
     if(peer !== p) return;
@@ -720,7 +722,7 @@ function onCall(call){
 }
 function wireCall(m, call){
   m.call = call;
-  call.on('stream', s => { if(m.call !== call) return; const first = !m.live; m.remote = s; m.live = true; m.analyser = makeAnalyser(s); renderTile(m); updateCount(); if(first){ toast(m.name+' joined'); addSys(m.name+' joined the room'); } });
+  call.on('stream', s => { if(m.call !== call) return; const first = !m.live; m.remote = s; m.live = true; m.analyser = makeAnalyser(s); renderTile(m); updateCount(); if(first) roomLine(m.name, 'joined'); });
   const end = () => { if(m.call !== call) return; m.call = null; dropMedia(m); };
   call.on('close', end); call.on('error', end);
 }
@@ -736,7 +738,7 @@ function dropMember(m){
   const c = m.call, d = m.conn; m.call = null; m.conn = null;
   try{ c && c.close(); }catch(_){} try{ d && d.close(); }catch(_){}
   dropMedia(m); members.delete(m.id); failFilesFrom(m.id);
-  if(was){ toast(m.name+' left'); addSys(m.name+' left the room'); }
+  if(was) roomLine(m.name, 'left');
   typers.delete(m.id);
   if(currentPanel === 'stats' || currentPanel === 'settings') renderPanel();
 }
@@ -760,6 +762,21 @@ function roomEvents(m, prev, d){
   if(d.mode === 'focus' && d.focusEnd > now && !(prev.mode === 'focus' && prev.focusEnd) && Math.abs(d.focusEnd - lastGroupEnd) > 4000)
     addSys(m.name + ' started focusing · ' + Math.max(1, Math.round((d.focusEnd - now) / 60000)) + ' min');
   if(prev.pomos !== undefined && (d.pomos || 0) > prev.pomos) addSys(m.name + ' finished a focus session 🎉');
+}
+// Join/leave lines without the noise: a quick drop-and-reconnect (network blip) shows nothing at all.
+let announcedJoin = false;
+const pendingLeft = new Map(); // name -> timer
+function roomLine(name, kind){
+  const key = String(name).toLowerCase();
+  if(kind === 'left'){
+    clearTimeout(pendingLeft.get(key));
+    pendingLeft.set(key, setTimeout(() => { pendingLeft.delete(key); toast(name + ' left'); addSys(name + ' left the room'); }, 25000));
+    return;
+  }
+  if(pendingLeft.has(key)){ clearTimeout(pendingLeft.get(key)); pendingLeft.delete(key); return; } // came back quickly: say nothing
+  const last = [...chats].reverse().find(c => c.kind === 'sys' && (c.text === name + ' joined the room' || c.text === name + ' left the room'));
+  if(last && last.text === name + ' joined the room') return; // already said they're here
+  toast(name + ' joined'); addSys(name + ' joined the room');
 }
 function updateCount(){ let n = 1; for(const m of members.values()) if(m.live) n++; $('#countNum').textContent = n; }
 
